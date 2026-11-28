@@ -35,7 +35,7 @@ FOV = np.deg2rad(70.0)             # semicampo de visión del receptor
 AP = 1.0e-4                        # área activa del fotodiodo, 1 cm² en m²
 RESP = 0.53                        # responsividad, A/W
 N_REF = 1.5                        # índice de refracción
-G_CONC = N_REF ** 2 / np.sin(FOV) ** 2   # ganancia del concentrador (con filtro = 1)
+G_CONC = 1.0                       # sin concentrador: la tabla 3 del artículo solo da un filtro con ganancia 1
 M = -np.log(2.0) / np.log(np.cos(PHI_MEDIA))   # número de Lambert (= 1)
 RHO_PARED = 0.6
 RHO_DISP = 0.1
@@ -173,7 +173,7 @@ def canal(rx, n_tx, n_rx, cen, nor, rng, sombra=True, polvo=True, n_disp=N_DISP)
     c_th_wj = -(v2 @ n_rx) / d2
     ok = (c_phi_iw > 0) & (c_th_iw > 0) & (c_phi_wj > 0) & (c_th_wj > np.cos(FOV))
     h = np.zeros(len(cen))
-    h[ok] = ((M + 1) * AP * AREA_ELEMENTO * RHO_PARED / (2 * np.pi ** 2 * d1[ok] ** 2 * d2[ok] ** 2)
+    h[ok] = ((M + 1) * AP * AREA_ELEMENTO * RHO_PARED / (2 * np.pi * d1[ok] ** 2 * d2[ok] ** 2)
              * c_phi_iw[ok] ** M * c_th_iw[ok] * c_phi_wj[ok] * c_th_wj[ok] * G_CONC)
     if sombra and ok.any():
         h[ok] *= prob_libre(TX, cen[ok]) * prob_libre(cen[ok], rx)
@@ -211,6 +211,11 @@ def retardo_rms(cir):
         return 0.0, 0.0
     mu = (p * w).sum() / s
     return float(np.sqrt((((p - mu) ** 2) * w).sum() / s)), float(mu)
+
+
+def potencia_dbm(h):
+    """Potencia recibida como en la ecuación 37 del artículo: responsividad por Pt por h, en dBm."""
+    return a_dbm(RESP * PT * h)
 
 
 def a_dbm(w):
