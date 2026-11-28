@@ -74,7 +74,7 @@ for k, p in m.POSICIONES.items():
     for _ in range(N_MC):
         c, n_ = m.paredes(rng)
         _, comp, h, d = medir(p, m.N_TX_REAL, m.N_RX_REAL, c, n_, rng)
-        pr.append(float(m.a_dbm(m.PT * h)))
+        pr.append(float(m.potencia_dbm(h)))
         dr.append(d)
     est[k] = {"distancia_m": dist[k], "Pr_dBm_media": float(np.mean(pr)), "Pr_dBm_sigma": float(np.std(pr)),
               "DRMS_ns_media": float(np.mean(dr)), "DRMS_ns_sigma": float(np.std(dr))}
@@ -95,7 +95,7 @@ cmap_w, cmap_n = m.paredes(rng)
 for i, x in enumerate(xs):
     for j, y in enumerate(ys):
         _, comp, h, d = medir((x, y, 1.8), m.N_TX_REAL, m.N_RX_REAL, cmap_w, cmap_n, rng)
-        P[i, j] = m.a_dbm(m.PT * h)
+        P[i, j] = m.potencia_dbm(h)
         D[i, j] = d
 v = P.ravel()
 salida["mapa_potencia_dBm"] = {"media": float(v.mean()), "sigma": float(v.std()), "p90": float(np.percentile(v, 90)),
@@ -134,7 +134,7 @@ for k, p in m.POSICIONES.items():
         for _ in range(10):
             c, n_ = m.paredes(rng)
             _, comp, h, d = medir(p, m.N_TX_REAL, m.N_RX_REAL, c, n_, rng)
-            rr.append(float(m.a_dbm(m.PT * h)))
+            rr.append(float(m.potencia_dbm(h)))
         res_h[k].append(float(np.mean(rr)))
 m.ALTO_MAX_OBST = 2.0
 salida["sensibilidad_sombra"] = {"alto_max_obstaculo_m": barrido_h, "Pr_dBm_por_posicion": res_h}
@@ -154,7 +154,7 @@ for rho in barrido_r:
     for _ in range(20):
         c, n_ = m.paredes(rng)
         _, comp, h, d = medir(m.POSICIONES[1], m.N_TX_REAL, m.N_RX_REAL, c, n_, rng)
-        dr.append(d); pr.append(float(m.a_dbm(m.PT * h))); rel.append(comp["sca"] / comp["los"])
+        dr.append(d); pr.append(float(m.potencia_dbm(h))); rel.append(comp["sca"] / comp["los"])
     res_r["DRMS_ns"].append(float(np.mean(dr))); res_r["Pr_dBm"].append(float(np.mean(pr)))
     res_r["sca_sobre_los"].append(float(np.mean(rel)))
 m.RHO_DISP = 0.1

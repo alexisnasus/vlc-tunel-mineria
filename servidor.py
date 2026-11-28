@@ -56,7 +56,7 @@ def api_canal(p):
     rx = np.array([float(p["rx_x"]), float(p["rx_y"]), float(p["rx_z"])])
     cir, comp, cen, n_tx, n_rx = canal(p, rx)
     h = sum(comp.values())
-    p_dbm = float(m.a_dbm(m.PT * h))
+    p_dbm = float(m.potencia_dbm(h))
     drms = float(m.retardo_rms(cir)[0] * 1e9)
     dist = float(np.linalg.norm(rx - m.TX))
     rf = 20.0 - 20 * np.log10(4 * np.pi * dist / (3e8 / 2.4e9))
@@ -90,7 +90,7 @@ def api_mapa(p):
         for j, y in enumerate(ys):
             rng = np.random.default_rng(semilla + 1000)
             _, comp = m.canal(np.array([x, y, z]), n_tx, n_rx, cen, nor, rng, sombra=sombra, polvo=realista)
-            Z[j, i] = m.a_dbm(m.PT * sum(comp.values()))
+            Z[j, i] = m.potencia_dbm(sum(comp.values()))
     return {"x": xs.tolist(), "y": ys.tolist(), "z": Z.tolist(), "tx": m.TX.tolist()}
 
 
