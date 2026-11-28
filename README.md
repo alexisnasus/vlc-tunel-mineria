@@ -24,10 +24,14 @@ Se puede mover la posición, altura, inclinación y rotación del casco, la incl
 
 Para mostrarla:
 
-1. Posición 1: unos −12,6 dBm, con línea de vista.
-2. Posición 3: se pierde la línea de vista y la potencia baja a unos −25 dBm. Es el efecto de la orientación del casco.
-3. Inclinación del casco en 0°: se recupera la línea de vista.
+1. Posición 1: unos −18,8 dBm, con línea de vista.
+2. Posición 3: se pierde la línea de vista y la potencia baja a unos −27 dBm. Es el efecto de la orientación del casco.
+3. Inclinación del casco en 0°: se recupera la línea de vista (unos −18 dBm).
 4. Subir el polvo y la altura de la maquinaria: casi no cambia el resultado.
+
+## Diferencias con el artículo
+
+La potencia se calcula como en la ecuación del artículo: responsividad por potencia transmitida por ganancia del canal. El modelo no usa ganancia de concentrador (la tabla de parámetros del artículo solo da un filtro con ganancia 1) y el rebote en la pared lleva el factor 2π que escribe el artículo. Con eso la potencia máxima queda a pocos dB de la del artículo; el retardo RMS sigue siendo menor que el que reporta.
 
 ## Simulación completa
 
