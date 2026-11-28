@@ -1,0 +1,139 @@
+"""Servidor de la demostración: sirve la página de static/ y calcula el canal con el modelo.
+
+    python3 -B servidor.py        y abrir  http://127.0.0.1:8050
+
+Solo necesita numpy. Endpoints:
+    POST /api/canal   potencia, retardo, respuesta al impulso, componentes y geometría
+    POST /api/mapa    mapa de potencia del plano a la altura del receptor
+"""
+import json
+import mimetypes
+import os
+import threading
+from functools import lru_cache
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import numpy as np
+
+import modelo_minero as m
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+STATIC = os.path.join(AQUI, "static")
+PUERTO = 8050
+BLOQUEO = threading.Lock()   # el modelo guarda parámetros globales: un cálculo a la vez
+
+
+@lru_cache(maxsize=64)
+def paredes_cache(semilla, irregulares):
+    return m.paredes(np.random.default_rng(semilla), irregulares=irregulares)
+
+
+def prepara(p):
+    ideal = bool(p.get("ideal", False))
+    m.RHO_DISP = float(p["polvo"])
+    m.T_SOMBRA_MIN = max(float(p["t_sombra"]), 1e-9)
+    m.ALTO_MAX_OBST = float(p["alto_maq"])
+    realista = not ideal
+    semilla = int(p["semilla"])
+    cen, nor = paredes_cache(semilla, realista)
+    if ideal:
+        n_tx, n_rx = m.N_TX_REF, m.N_RX_REF
+    else:
+        n_tx = m.normal_tx(float(p["tx_rot"]), float(p["tx_inc"]))
+        n_rx = m.normal_rx(float(p["rx_rot"]), float(p["rx_inc"]))
+    sombra = realista and float(p["t_sombra"]) > 0
+    return realista, semilla, cen, nor, n_tx, n_rx, sombra
+
+
+def canal(p, rx):
+    realista, semilla, cen, nor, n_tx, n_rx, sombra = prepara(p)
+    rng = np.random.default_rng(semilla + 1000)
+    cir, comp = m.canal(rx, n_tx, n_rx, cen, nor, rng, sombra=sombra, polvo=realista)
+    return cir, comp, cen, n_tx, n_rx
+
+
+def api_canal(p):
+    rx = np.array([float(p["rx_x"]), float(p["rx_y"]), float(p["rx_z"])])
+    cir, comp, cen, n_tx, n_rx = canal(p, rx)
+    h = sum(comp.values())
+    p_dbm = float(m.a_dbm(m.PT * h))
+    drms = float(m.retardo_rms(cir)[0] * 1e9)
+    dist = float(np.linalg.norm(rx - m.TX))
+    rf = 20.0 - 20 * np.log10(4 * np.pi * dist / (3e8 / 2.4e9))
+    t_ns = np.arange(m.N_BINS) * m.DT * 1e9
+    nz = np.nonzero(cir)[0]
+    lo, hi = (float(t_ns[nz[0]]) - 1, float(t_ns[nz[-1]]) + 2) if len(nz) else (0.0, 40.0)
+    sel = (t_ns >= lo) & (t_ns <= hi)
+    return {
+        "potencia_dbm": p_dbm,
+        "retardo_ns": drms,
+        "velocidad_mbps": None if drms < 0.01 else 1000 / (10 * drms),
+        "distancia": dist,
+        "rf_dbm": float(rf),
+        "los": bool(comp["los"] > 0),
+        "comp": {k: float(comp[k]) for k in ("los", "nlos", "sca")},
+        "cir": {"t": t_ns[sel].tolist(), "h": cir[sel].tolist()},
+        "tx": m.TX.tolist(), "rx": rx.tolist(),
+        "n_tx": np.asarray(n_tx).tolist(), "n_rx": np.asarray(n_rx).tolist(),
+        "pared": cen[::7].tolist(),
+        "dim": [m.LX, m.LY, m.LZ],
+    }
+
+
+def api_mapa(p):
+    realista, semilla, cen, nor, n_tx, n_rx, sombra = prepara(p)
+    xs = np.linspace(0.25, 5.75, 24)
+    ys = np.linspace(0.125, 2.875, 12)
+    z = float(p["rx_z"])
+    Z = np.zeros((len(ys), len(xs)))
+    for i, x in enumerate(xs):
+        for j, y in enumerate(ys):
+            rng = np.random.default_rng(semilla + 1000)
+            _, comp = m.canal(np.array([x, y, z]), n_tx, n_rx, cen, nor, rng, sombra=sombra, polvo=realista)
+            Z[j, i] = m.a_dbm(m.PT * sum(comp.values()))
+    return {"x": xs.tolist(), "y": ys.tolist(), "z": Z.tolist(), "tx": m.TX.tolist()}
+
+
+RUTAS = {"/api/canal": api_canal, "/api/mapa": api_mapa}
+
+
+class Manejador(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def enviar(self, codigo, cuerpo, tipo):
+        self.send_response(codigo)
+        self.send_header("Content-Type", tipo)
+        self.send_header("Content-Length", str(len(cuerpo)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(cuerpo)
+
+    def do_GET(self):
+        ruta = self.path.split("?")[0]
+        if ruta == "/":
+            ruta = "/index.html"
+        archivo = os.path.normpath(os.path.join(STATIC, ruta.lstrip("/")))
+        if not archivo.startswith(STATIC + os.sep) or not os.path.isfile(archivo):
+            return self.enviar(404, b"no encontrado", "text/plain")
+        tipo = mimetypes.guess_type(archivo)[0] or "application/octet-stream"
+        with open(archivo, "rb") as f:
+            self.enviar(200, f.read(), tipo + ("; charset=utf-8" if tipo.startswith("text") or "javascript" in tipo else ""))
+
+    def do_POST(self):
+        fn = RUTAS.get(self.path)
+        if fn is None:
+            return self.enviar(404, b"no encontrado", "text/plain")
+        try:
+            n = int(self.headers.get("Content-Length", 0))
+            p = json.loads(self.rfile.read(n))
+            with BLOQUEO:
+                salida = fn(p)
+            self.enviar(200, json.dumps(salida).encode(), "application/json")
+        except Exception as e:  # noqa: BLE001
+            self.enviar(400, json.dumps({"error": str(e)}).encode(), "application/json")
+
+
+if __name__ == "__main__":
+    print(f"Demostración en http://127.0.0.1:{PUERTO}  (Ctrl+C para cerrar)")
+    ThreadingHTTPServer(("127.0.0.1", PUERTO), Manejador).serve_forever()

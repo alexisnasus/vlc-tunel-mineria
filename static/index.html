@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VLC en túnel minero</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="barra">
+  <div class="marca"><span class="punto"></span>vlc<b>mina</b></div>
+  <div class="subtitulo">Comunicación por luz visible en un túnel de minería subterránea</div>
+  <div class="estado" id="estado">calculando…</div>
+</header>
+
+<main class="banco">
+  <aside class="controles">
+    <section>
+      <h3>Receptor <span>casco del minero</span></h3>
+      <div class="presets" id="presets"></div>
+      <label>Posición X <output id="o_rx_x"></output><input type="range" id="rx_x" min="0.2" max="5.8" step="0.1" value="3"></label>
+      <label>Posición Y <output id="o_rx_y"></output><input type="range" id="rx_y" min="0.2" max="2.8" step="0.1" value="1"></label>
+      <label>Altura <output id="o_rx_z"></output><input type="range" id="rx_z" min="1" max="2.2" step="0.1" value="1.8"></label>
+      <label>Inclinación <output id="o_rx_inc"></output><input type="range" id="rx_inc" min="0" max="90" step="5" value="45"></label>
+      <label>Rotación <output id="o_rx_rot"></output><input type="range" id="rx_rot" min="0" max="360" step="15" value="45"></label>
+    </section>
+    <section>
+      <h3>Emisor <span>luminaria LED</span></h3>
+      <label>Inclinación <output id="o_tx_inc"></output><input type="range" id="tx_inc" min="0" max="90" step="5" value="45"></label>
+      <label>Rotación <output id="o_tx_rot"></output><input type="range" id="tx_rot" min="0" max="360" step="15" value="45"></label>
+    </section>
+    <section>
+      <h3>Túnel <span>condiciones</span></h3>
+      <label class="check"><input type="checkbox" id="ideal"><i></i>Escenario ideal<small>paredes planas, todo vertical, sin sombra ni polvo</small></label>
+      <label>Reflectancia del polvo <output id="o_polvo"></output><input type="range" id="polvo" min="0" max="1" step="0.05" value="0.1"></label>
+      <label>Exposición a maquinaria <output id="o_t_sombra"></output><input type="range" id="t_sombra" min="0" max="10" step="0.5" value="1"></label>
+      <label>Altura de la maquinaria <output id="o_alto_maq"></output><input type="range" id="alto_maq" min="1" max="4.5" step="0.5" value="2"></label>
+      <label>Irregularidad de paredes <output id="o_semilla"></output><input type="range" id="semilla" min="1" max="20" step="1" value="1"></label>
+    </section>
+  </aside>
+
+  <section class="resultados">
+    <div class="tarjetas" id="tarjetas"></div>
+    <div class="grid">
+      <div class="panel grande"><div class="rotulo">VISTA 3D · arrastra para girar, rueda para acercar</div><div id="g_tunel"></div></div>
+      <div class="panel"><div class="rotulo">RESPUESTA AL IMPULSO</div><div id="g_cir"></div></div>
+      <div class="panel"><div class="rotulo">DE DÓNDE LLEGA LA LUZ</div><div id="g_comp"></div></div>
+      <div class="panel ancho"><div class="rotulo">POTENCIA RECIBIDA EN EL PLANO A LA ALTURA DEL RECEPTOR</div><div id="g_mapa"></div></div>
+    </div>
+  </section>
+</main>
+
+<script src="plotly.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
