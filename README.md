@@ -37,9 +37,20 @@ La potencia se calcula como en la ecuación del artículo: responsividad por pot
 
 `venv/bin/python -B simular.py` (necesita matplotlib, ya incluido en `requirements.txt`). Tarda unos 10 segundos, usa semilla fija y deja las figuras en `figuras/` y las cifras en `resultados/resultados.json`.
 
+## Anexos
+
+La carpeta `anexos/` tiene el material de apoyo para ampliar el trabajo:
+
+- `Enunciado Proyecto 2-Simulación.pdf`: el enunciado del curso.
+- `A_VLC_Channel_Model_for_Underground_Mining_Environments_With_Scattering_and_Shadowing.pdf`: el artículo en el que se basa el modelo.
+- `Parámetros del entorno de minería.md`: los parámetros del artículo (tablas 2, 3 y 4) y qué modela cada componente.
+- `Resultados de la simulación.md`: resultados de las cinco posiciones y del plano, supuestos propios y recomendaciones.
+- `Contraste con el artículo.md`: diferencias entre el modelo y el artículo, con las variantes probadas.
+
 ## Archivos
 
 - `modelo_minero.py`: modelo del canal (línea de vista, rebote en paredes, sombra, polvo, ruido).
 - `simular.py`: corre todos los casos del proyecto.
 - `servidor.py` y `static/`: demostración interactiva.
 - `figuras/` y `resultados/`: salida de la simulación.
+- `anexos/`: enunciado, artículo y notas de apoyo.
