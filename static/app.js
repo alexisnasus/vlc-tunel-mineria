@@ -36,15 +36,24 @@ const eje = (t, extra = {}) => ({title: {text: t, font: {size: 11, color: C.suav
 function tarjetas(d) {
   const sinLos = !d.los;
   const items = [
-    ["Potencia recibida", fmt(d.potencia_dbm), "dBm", "Pt · H, con Pt = 10 W", sinLos ? "alerta" : ""],
+    ["Potencia recibida", fmt(d.potencia_dbm), "dBm", "Pt por H, con Pt = 10 W", sinLos ? "alerta" : ""],
     ["Retardo RMS", fmt(d.retardo_ns, 2), "ns", "resolución de 0,25 ns", ""],
-    ["Velocidad máxima", d.velocidad_mbps === null ? "—" : fmt(d.velocidad_mbps, 0), "Mb/s", "1 / (10 · retardo RMS)", "bien"],
+    ["Velocidad máxima", d.velocidad_mbps === null ? "—" : fmt(d.velocidad_mbps, 0), "Mb/s", "1 dividido en 10 veces el retardo", "bien"],
     ["Línea de vista", d.los ? "Sí" : "No", "", d.los ? "el LED cae en el campo del casco" : "casco girado: sin línea de vista", sinLos ? "alerta" : "bien"],
     ["Distancia LED a casco", fmt(d.distancia, 2), "m", "", ""],
     ["Radio 2,4 GHz", fmt(d.rf_dbm), "dBm", "referencia, espacio libre, 20 dBm", ""],
   ];
   $("tarjetas").innerHTML = items.map(([t, v, u, n, c]) =>
     `<div class="tarjeta ${c}"><div class="t">${t}</div><div class="v">${v}<small>${u}</small></div><div class="n">${n}</div></div>`).join("");
+}
+
+function titular(d) {
+  const t = $("titular"), p = `<span class="num">${fmt(d.potencia_dbm)} dBm</span>`;
+  const v = d.velocidad_mbps === null ? "" : ` y el canal admite hasta <span class="num">${fmt(d.velocidad_mbps, 0)} Mb/s</span>`;
+  const html = d.los ? `El casco recibe ${p}${v}.` : `Sin línea de vista: al casco solo llegan ${p}${v}.`;
+  if (t.innerHTML === html) return;
+  t.innerHTML = html; t.className = "titular " + (d.los ? "con" : "sin");
+  void t.offsetWidth; t.classList.add("cambia");
 }
 
 function tunel(d) {
@@ -108,7 +117,7 @@ async function actualiza() {
   try {
     const d = await pide("/api/canal", p);
     if (n !== lleva) return;
-    tarjetas(d); tunel(d); cir(d); comp(d);
+    tarjetas(d); titular(d); tunel(d); cir(d); comp(d);
     $("estado").className = "estado ok"; $("estado").textContent = "listo";
     const dm = await pide("/api/mapa", p);
     if (n !== lleva) return;

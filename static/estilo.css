@@ -12,7 +12,7 @@ body{background:radial-gradient(1200px 500px at 70% -10%,rgba(143,166,255,.07),t
 .marca{font-weight:500;font-size:18px;letter-spacing:-.01em;display:flex;align-items:center;gap:9px}
 .marca b{color:var(--cian);font-weight:500}
 .punto{width:10px;height:10px;border-radius:50%;background:var(--ambar);box-shadow:0 0 14px var(--ambar)}
-.subtitulo{color:var(--suave);font-family:var(--mono);font-size:11.5px;letter-spacing:.04em;text-transform:uppercase}
+.subtitulo{color:var(--suave);font-size:13px}
 .estado{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--suave)}
 .estado.ok{color:var(--verde)} .estado.err{color:var(--rosa)}
 
@@ -23,9 +23,9 @@ body{background:radial-gradient(1200px 500px at 70% -10%,rgba(143,166,255,.07),t
 @media(min-width:1001px){.controles{position:sticky;top:76px;max-height:calc(100vh - 96px);overflow:auto;padding-right:2px}}
 .controles section{background:var(--panel);border:1px solid var(--borde);border-radius:14px;padding:14px 16px}
 .controles h3{margin:0 0 10px;font-weight:500;font-size:15px;display:flex;justify-content:space-between;align-items:baseline}
-.controles h3 span{font-family:var(--mono);font-size:10.5px;color:var(--suave);text-transform:uppercase;letter-spacing:.06em;font-weight:400}
+.controles h3 span{font-size:12px;color:var(--suave);font-weight:400}
 label{display:block;position:relative;margin:12px 0 0;font-size:12.5px;color:var(--suave)}
-label output{position:absolute;right:0;top:0;font-family:var(--mono);color:var(--texto);font-size:12px}
+label output{position:absolute;right:0;top:0;font-family:var(--mono);color:var(--texto);font-size:12px;font-variant-numeric:tabular-nums}
 
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:18px;background:transparent;margin:6px 0 0;cursor:pointer;display:block}
 input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:3px;
@@ -52,9 +52,9 @@ input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgba(
 .presets button.on{background:var(--texto);color:#000}
 
 .tarjetas{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
-.tarjeta{background:var(--panel);border:1px solid var(--borde);border-radius:14px;padding:13px 16px}
-.tarjeta .t{font-family:var(--mono);font-size:10.5px;color:var(--suave);text-transform:uppercase;letter-spacing:.06em}
-.tarjeta .v{font-size:26px;font-weight:500;letter-spacing:-.02em;margin-top:5px}
+.tarjeta{background:var(--panel);border:1px solid var(--borde);border-radius:12px;padding:13px 16px;transition:border-color .25s}
+.tarjeta .t{font-size:12px;color:var(--suave)}
+.tarjeta .v{font-size:26px;font-weight:500;letter-spacing:-.02em;margin-top:5px;font-variant-numeric:tabular-nums;transition:color .25s}
 .tarjeta .v small{font-size:13px;color:var(--suave);margin-left:4px;font-weight:400}
 .tarjeta .n{font-size:11px;color:var(--suave);margin-top:3px}
 .tarjeta.alerta{border-color:rgba(255,134,176,.45)} .tarjeta.alerta .v{color:var(--rosa)}
@@ -64,6 +64,17 @@ input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgba(
 .panel{background:var(--panel);border:1px solid var(--borde);border-radius:20px;padding:14px 16px;overflow:hidden;min-width:0}
 .panel.grande{grid-row:span 2}
 .panel.ancho{grid-column:1/-1}
-.rotulo{font-family:var(--mono);font-size:10.5px;color:var(--suave);letter-spacing:.07em;margin-bottom:6px}
+.rotulo{font-size:12.5px;color:var(--suave);margin-bottom:6px}
 #g_tunel{height:520px;width:100%} #g_cir,#g_comp{height:250px} #g_mapa{height:330px}
 @media(max-width:1000px){.grid{grid-template-columns:1fr}.panel.grande{grid-row:auto}}
+
+.titular{font-family:"Instrument Serif",Georgia,serif;font-weight:400;font-size:clamp(28px,3.6vw,46px);line-height:1.08;letter-spacing:-.01em;
+  margin:2px 0 18px;max-width:30ch;transition:color .35s}
+.titular.sin{color:var(--rosa)} .titular.con{color:var(--texto)}
+.titular .num{color:var(--ambar);font-style:italic}
+.titular.sin .num{color:var(--rosa)}
+.titular.cambia{animation:entra .4s ease}
+@keyframes entra{from{opacity:.25;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.titular.cambia{animation:none}.tarjeta,.tarjeta .v,.titular{transition:none}}
+.check:focus-within i{box-shadow:0 0 0 3px rgba(94,224,168,.35)}
+.presets button:focus-visible{outline:2px solid var(--ambar);outline-offset:2px}
