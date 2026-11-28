@@ -1,0 +1,225 @@
+"""Modelo de canal VLC para un túnel de minería subterránea (Proyecto 2, CIT3434).
+
+Implementa el modelo de Palacios Játiva et al., IEEE Access, vol. 8, 2020 (en material/):
+línea de vista con inclinación y rotación (ecs. 5-9), primer rebote en paredes irregulares (ecs. 10-14),
+sombra por maquinaria con proceso de Poisson (ecs. 15-21), dispersión por polvo con el modelo de disco
+unificado (ecs. 22-28), respuesta al impulso (ec. 32) y retardo RMS (ecs. 35-36).
+Parámetros: tablas 2 y 3 del artículo (ver «Parámetros del entorno de minería.md»).
+
+No crear entornos virtuales ni dejar __pycache__ dentro de la bóveda (Syncthing los replicaría):
+ejecutar siempre con  python3 -B.
+Solo usa numpy.
+
+Supuestos propios, donde el artículo es ambiguo (todos están también en «Resultados de la simulación.md»):
+  S1. Las dos paredes laterales están en y = 0 e y = 3 y tienen 18 x 15 elementos cada una. En el caso
+      irregular, la normal de cada elemento sale de las ecuaciones del artículo (beta y alpha uniformes en
+      [0, 180] grados); en la pared de y = 3 se refleja el componente y para que mire hacia adentro, porque
+      con alpha entre 0 y 180 grados la normal siempre miraría hacia afuera.
+  S2. Área de cada elemento reflectante: ver AREA_ELEMENTO (la tabla 3 dice 1 cm²).
+  S3. Sombra: obstáculos con ancho y alto uniformes en [0, 2] m, posición uniforme sobre el piso del túnel
+      (el artículo dice U[0,25], que no cabe en un túnel de 6 x 3 m), intensidad 5 por minuto y ventana
+      de T_SOMBRA_MIN minutos. Se usa la ponderación analítica P = exp(-eps * t * E[pv]) del artículo.
+  S4. La función de fase de dispersión usa fsca = ptotal(mu) * sin(theta_s), con theta_s el ángulo de
+      dispersión (el artículo escribe sin(mu), con mu = cos(theta_s), que parece un error de notación).
+  S5. Los dispersores se reparten en un disco horizontal de radio 1 m a la altura del receptor.
+  S6. Ancho de banda de ruido: 10 MHz (el artículo no lo da; su cota Rb <= 1/(10 DRMS) da unos 12 MHz).
+"""
+import numpy as np
+
+C = 3.0e8
+
+# --- Tabla 3 del artículo ---
+PT = 10.0                          # potencia óptica transmitida, W
+PHI_MEDIA = np.deg2rad(60.0)       # semiángulo del LED a media potencia
+FOV = np.deg2rad(70.0)             # semicampo de visión del receptor
+AP = 1.0e-4                        # área activa del fotodiodo, 1 cm² en m²
+RESP = 0.53                        # responsividad, A/W
+N_REF = 1.5                        # índice de refracción
+G_CONC = N_REF ** 2 / np.sin(FOV) ** 2   # ganancia del concentrador (con filtro = 1)
+M = -np.log(2.0) / np.log(np.cos(PHI_MEDIA))   # número de Lambert (= 1)
+RHO_PARED = 0.6
+RHO_DISP = 0.1
+N_DISP = 40
+RADIO_DISCO = 1.0
+GAMMA, G_HG, F_HG = 0.017, 0.72, 0.5     # parámetros atmosféricos
+KR_RANGO = (0.01, 0.1)             # coeficiente de Rayleigh, uniforme
+KM_RANGO = (0.0, 10.0)             # coeficiente de Mie, uniforme
+EPS_OBST = 5.0                     # obstáculos por minuto
+T_SOMBRA_MIN = 1.0                 # S3
+ANCHO_MAX_OBST = 2.0               # ancho del obstáculo ~ U[0, ANCHO_MAX_OBST] m (artículo: 2 m)
+ALTO_MAX_OBST = 2.0                # alto del obstáculo ~ U[0, ALTO_MAX_OBST] m (artículo: 2 m)
+AREA_ELEMENTO = (6.0 / 18) * (5.0 / 15)   # S2, m²: lo que cubre cada elemento de pared (6 x 5 m en 18 x 15).
+#   La tabla 3 dice 1 cm², pero con ese valor el rebote en paredes es 1e-4 de la línea de vista y el retardo RMS
+#   sale 0, contradiciendo la tabla 4 del artículo (media 2,09 ns). Se probó: ver «Resultados de la simulación.md».
+
+# --- Tabla 2 ---
+LX, LY, LZ = 6.0, 3.0, 5.0
+NX, NZ = 18, 15
+DT = 0.25e-9                       # resolución temporal
+N_BINS = 400                       # 100 ns de ventana
+TX = np.array([3.0, 0.5, 4.5])
+POSICIONES = {1: (3.0, 1.0, 1.8), 2: (3.0, 1.5, 1.8), 3: (4.0, 2.0, 1.8),
+              4: (2.2, 2.5, 1.8), 5: (1.0, 2.5, 1.6)}
+
+# Constantes del ruido (tabla 3)
+K_B, Q_E, T_K = 1.38e-23, 1.6e-19, 295.0
+I_BG, I2, I3 = 10e-9, 0.562, 0.0868
+C_PD, GAM_FET, GM, G_LAZO = 112e-8, 1.5, 0.03, 10.0
+BN = 10e6                          # S6
+
+
+def normal_tx(rot_deg, incl_deg):
+    """Ecuación 5 del artículo: n = [sin b cos a, sin b sin a, -cos b] (apunta hacia abajo)."""
+    a, b = np.deg2rad(rot_deg), np.deg2rad(incl_deg)
+    return np.array([np.sin(b) * np.cos(a), np.sin(b) * np.sin(a), -np.cos(b)])
+
+
+def normal_rx(rot_deg, incl_deg):
+    """Ecuación 7: n = [sin b cos a, sin b sin a, cos b] (apunta hacia arriba)."""
+    a, b = np.deg2rad(rot_deg), np.deg2rad(incl_deg)
+    return np.array([np.sin(b) * np.cos(a), np.sin(b) * np.sin(a), np.cos(b)])
+
+
+N_TX_REAL, N_RX_REAL = normal_tx(45, 45), normal_rx(45, 45)
+N_TX_REF, N_RX_REF = np.array([0.0, 0.0, -1.0]), np.array([0.0, 0.0, 1.0])   # «hacia abajo / arriba»
+
+
+def paredes(rng=None, irregulares=True):
+    """Centros y normales de los elementos de las dos paredes laterales (S1)."""
+    xs = (np.arange(NX) + 0.5) * LX / NX
+    zs = (np.arange(NZ) + 0.5) * LZ / NZ
+    gx, gz = np.meshgrid(xs, zs, indexing="ij")
+    cen, nor = [], []
+    for y0, signo in ((0.0, 1.0), (LY, -1.0)):
+        c = np.stack([gx.ravel(), np.full(gx.size, y0), gz.ravel()], axis=1)
+        if irregulares:
+            b = np.deg2rad(rng.uniform(0, 180, gx.size))
+            a = np.deg2rad(rng.uniform(0, 180, gx.size))
+            n = np.stack([np.sin(b) * np.cos(a), signo * np.sin(b) * np.sin(a), np.cos(b)], axis=1)
+        else:
+            n = np.tile([0.0, signo, 0.0], (gx.size, 1))
+        cen.append(c)
+        nor.append(n)
+    return np.concatenate(cen), np.concatenate(nor)
+
+
+# --- Sombra (sección V) ---
+_gx = (np.arange(36) + 0.5) * LX / 36
+_gy = (np.arange(18) + 0.5) * LY / 18
+GRID = np.stack(np.meshgrid(_gx, _gy, indexing="ij"), axis=-1).reshape(-1, 2)
+
+
+def prob_libre(a, b, t_min=None):
+    """Ponderación P = exp(-eps t E[pv]) para segmentos a->b (arrays de forma (K,3) o (3,)).
+    E[pv] es la probabilidad de que un obstáculo uniforme sobre el piso bloquee el segmento (ecs. 15-19)."""
+    t = T_SOMBRA_MIN if t_min is None else t_min
+    a = np.atleast_2d(np.asarray(a, float))
+    b = np.atleast_2d(np.asarray(b, float))
+    a, b = np.broadcast_arrays(a, b)
+    cd = b[:, :2] - a[:, :2]                               # (K,2) proyección del segmento
+    L2 = np.maximum((cd ** 2).sum(1), 1e-12)
+    rel = GRID[None, :, :] - a[:, None, :2]                # (K,G,2)
+    u = (rel * cd[:, None, :]).sum(2) / L2[:, None]        # posición del pie de la perpendicular
+    perp = rel - u[..., None] * cd[:, None, :]
+    d = np.sqrt((perp ** 2).sum(2))
+    s = a[:, None, 2] + (b[:, None, 2] - a[:, None, 2]) * np.clip(u, 0, 1)   # altura del enlace sobre el pie
+    en_tramo = (u >= 0) & (u <= 1)
+    pb = (np.clip(1 - 2 * d / ANCHO_MAX_OBST, 0, 1) * np.clip((ALTO_MAX_OBST - s) / ALTO_MAX_OBST, 0, 1)
+          * en_tramo)                                      # w ~ U[0,W], h ~ U[0,H]
+    e_pv = pb.mean(1)
+    return np.exp(-EPS_OBST * t * e_pv)
+
+
+# --- Dispersión (sección VI) ---
+def fase_total(mu, kr, km):
+    ks = kr + km
+    p_ray = 3.0 * (1 + 3 * GAMMA + (1 - GAMMA) * mu ** 2) / (16 * np.pi * (1 + 2 * GAMMA))
+    g, f = G_HG, F_HG
+    p_mie = (1 - g ** 2) / (4 * np.pi) * (1 / (1 + g ** 2 - 2 * g * mu) ** 1.5
+                                           + f * (3 * mu ** 2 - 1) / (2 * (1 + g ** 2) ** 1.5))
+    return (kr * p_ray + km * p_mie) / ks
+
+
+def canal(rx, n_tx, n_rx, cen, nor, rng, sombra=True, polvo=True, n_disp=N_DISP):
+    """Devuelve la CIR (vector de N_BINS) y las ganancias DC de cada componente para un receptor."""
+    rx = np.asarray(rx, float)
+    cir = np.zeros(N_BINS)
+    comp = {"los": 0.0, "nlos": 0.0, "sca": 0.0}
+
+    def agrega(h, dist, clave):
+        k = np.clip(np.round(dist / C / DT).astype(int), 0, N_BINS - 1)
+        np.add.at(cir, k, h)
+        comp[clave] += float(np.sum(h))
+
+    # Línea de vista (ec. 9, con sombra ec. 20)
+    v = rx - TX
+    d = np.linalg.norm(v)
+    u = v / d
+    cphi, cpsi = float(u @ n_tx), float(-u @ n_rx)
+    if cphi > 0 and 0 < cpsi and np.arccos(min(cpsi, 1.0)) <= FOV:
+        h = (M + 1) * AP * cphi ** M * cpsi * G_CONC / (2 * np.pi * d ** 2)
+        if sombra:
+            h *= float(prob_libre(TX, rx)[0])
+        agrega(np.array([h]), np.array([d]), "los")
+
+    # Primer rebote en las paredes (ec. 14, con sombra ec. 21)
+    v1 = cen - TX
+    d1 = np.linalg.norm(v1, axis=1)
+    v2 = rx - cen
+    d2 = np.linalg.norm(v2, axis=1)
+    c_phi_iw = (v1 @ n_tx) / d1
+    c_th_iw = -(v1 * nor).sum(1) / d1
+    c_phi_wj = (v2 * nor).sum(1) / d2
+    c_th_wj = -(v2 @ n_rx) / d2
+    ok = (c_phi_iw > 0) & (c_th_iw > 0) & (c_phi_wj > 0) & (c_th_wj > np.cos(FOV))
+    h = np.zeros(len(cen))
+    h[ok] = ((M + 1) * AP * AREA_ELEMENTO * RHO_PARED / (2 * np.pi ** 2 * d1[ok] ** 2 * d2[ok] ** 2)
+             * c_phi_iw[ok] ** M * c_th_iw[ok] * c_phi_wj[ok] * c_th_wj[ok] * G_CONC)
+    if sombra and ok.any():
+        h[ok] *= prob_libre(TX, cen[ok]) * prob_libre(cen[ok], rx)
+    agrega(h[ok], (d1 + d2)[ok], "nlos")
+
+    # Dispersión por polvo (ec. 28)
+    if polvo:
+        r = RADIO_DISCO * np.sqrt(rng.uniform(size=n_disp))       # a = 1: uniforme en el disco
+        ang = rng.uniform(-np.pi, np.pi, n_disp)
+        s = rx + np.stack([r * np.cos(ang), r * np.sin(ang), np.zeros(n_disp)], axis=1)
+        w1 = s - TX
+        e1 = np.linalg.norm(w1, axis=1)
+        w2 = rx - s
+        e2 = np.linalg.norm(w2, axis=1)
+        c_phi = (w1 @ n_tx) / e1
+        c_th = -(w2 @ n_rx) / e2
+        mu = (w1 * w2).sum(1) / (e1 * e2)
+        kr = rng.uniform(*KR_RANGO, n_disp)
+        km = rng.uniform(*KM_RANGO, n_disp)
+        gn = RHO_DISP * fase_total(mu, kr, km) * np.sqrt(np.clip(1 - mu ** 2, 0, 1)) / n_disp   # S4
+        dtot = e1 + e2
+        oks = (c_phi > 0) & (c_th > np.cos(FOV))
+        hs = np.where(oks, AP * (M + 1) * gn / (2 * np.pi * dtot ** 2) * np.clip(c_phi, 0, 1) ** M
+                      * np.clip(c_th, 0, 1), 0.0)
+        agrega(hs, dtot, "sca")
+    return cir, comp
+
+
+def retardo_rms(cir):
+    """Ecuaciones 35 y 36: media y desviación del retardo ponderadas por h²."""
+    p = np.arange(len(cir)) * DT
+    w = cir ** 2
+    s = w.sum()
+    if s <= 0:
+        return 0.0, 0.0
+    mu = (p * w).sum() / s
+    return float(np.sqrt((((p - mu) ** 2) * w).sum() / s)), float(mu)
+
+
+def a_dbm(w):
+    return 10 * np.log10(np.maximum(w, 1e-30) / 1e-3)
+
+
+def ruido_sigma(p_opt):
+    """Desviación del ruido de disparo y térmico (ecs. 38 y 39), con corriente de señal = RESP * p_opt."""
+    sh = 2 * Q_E * RESP * p_opt * BN + 2 * Q_E * I_BG * I2 * BN
+    th = (8 * np.pi * K_B * T_K / G_LAZO * N_REF * AP * I2 * BN ** 2
+          + 16 * np.pi ** 2 * K_B * T_K * GAM_FET / GM * C_PD ** 2 * AP ** 2 * I3 * BN ** 3)
+    return float(np.sqrt(sh + th))
