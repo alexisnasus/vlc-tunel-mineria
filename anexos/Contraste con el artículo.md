@@ -48,7 +48,7 @@ Se calculó el plano completo a 1,8 m (cuadrícula de 18 por 18 posiciones, semi
 
 Lo que se descartó: subir el tiempo de exposición a la sombra de 1 a 10 minutos casi no cambia nada (menos de 0,2 dB). Cambiar el sentido de giro del LED y del casco (45°, 135°, 225° y 315°, las 16 combinaciones) tampoco acerca la potencia máxima: queda entre −14 y −15 dBm con la ganancia actual.
 
-Lo que sí acerca: quitar la ganancia del concentrador. La tabla del artículo solo lista una ganancia del filtro óptico igual a 1 y ningún concentrador, así que el artículo probablemente no la aplicó. Con eso y la responsividad, el máximo queda a unos 1,3 a 1,9 dB del artículo. La potencia media sigue unos 5 dB más alta y el retardo RMS sigue unas 2 a 3 veces menor, así que el rebote del artículo es más fuerte que el del modelo y eso todavía no se explica.
+Lo que sí acerca: quitar la ganancia del concentrador. La tabla del artículo solo lista una ganancia del filtro óptico igual a 1 y ningún concentrador, así que el artículo probablemente no la aplicó. Con eso y la responsividad, el máximo queda a unos 1,3 a 1,9 dB del artículo. La potencia media sigue más alta (5,0 dB con 2π² y 7,5 dB con 2π, la forma que se aplicó) y el retardo RMS sigue unas 2 a 3 veces menor, así que el rebote del artículo es más fuerte que el del modelo y eso todavía no se explica.
 
 ## Convención de los ángulos (pendiente de antes)
 
