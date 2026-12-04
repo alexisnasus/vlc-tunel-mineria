@@ -87,6 +87,8 @@ def api_canal(p):
         "potencia_dbm": p_dbm,
         "retardo_ns": drms,
         "velocidad_mbps": None if drms < 0.01 else 1000 / (10 * drms),
+        "led_mbps": [float(m.velocidad_led_mbps(f)) for _, f, _ in m.LEDS],
+        "filtro_db": float(10 * np.log10(m.LEDS[1][2])),
         "distancia": dist,
         "rf_dbm": float(rf),
         "rf_retardo_ns": m.RF_DRMS_NS,
