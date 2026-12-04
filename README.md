@@ -28,6 +28,31 @@ Para mostrarla:
 2. Posición 3: se pierde la línea de vista y la potencia baja a unos −27 dBm. Es el efecto de la orientación del casco.
 3. Inclinación del casco en 0°: se recupera la línea de vista (unos −18 dBm).
 4. Subir el polvo y la altura de la maquinaria: casi no cambia el resultado.
+5. Volver a la Posición 3 con la inclinación en 45° y activar «Tres luminarias»: vuelve la línea de vista (unos −24,7 dBm).
+6. Dejar solo «Casco con cinco fotodiodos»: unos −25,2 dBm y el retardo baja de 1,75 a 0,2 ns.
+
+Con las soluciones activadas el mapa tarda más (hasta unos 10 segundos) y se dibuja con una grilla más gruesa. Los valores de la demo son de una sola realización, así que difieren un poco de los promedios.
+
+## Soluciones simuladas
+
+No son parte del artículo. Se comparan con la misma potencia total (10 W) y la misma área total de fotodiodo (1 cm²), con el casco a 45°.
+
+- Tres luminarias en x = 1, 3 y 5 m, a la misma altura y con la misma orientación, un tercio de la potencia cada una. Envían la misma señal, así que sus canales se suman.
+- Casco con cinco fotodiodos de 0,2 cm²: uno en el eje del casco y cuatro abiertos 45°, cada 90°. Se usa el que más ganancia recibe.
+
+| En el plano a 1,8 m | Actual | Tres luminarias | Cinco fotodiodos | Ambas |
+|---|---|---|---|---|
+| Potencia media (dBm) | −23,9 | −23,6 | −26,9 | −27,4 |
+| Potencia mínima (dBm) | −37,8 | −38,1 | −33,8 | −30,4 |
+| Retardo RMS medio (ns) | 1,14 | 1,31 | 0,41 | 1,04 |
+| Posiciones con línea de vista | 61 % | 91 % | 100 % | 100 % |
+
+| En la posición 3 | Actual | Tres luminarias | Cinco fotodiodos | Ambas |
+|---|---|---|---|---|
+| Potencia (dBm) | −26,2 | −24,3 | −25,2 | −26,7 |
+| Retardo RMS (ns) | 1,60 | 1,49 | 0,23 | 0,88 |
+
+Ninguna solución gana en todo: donde la configuración actual ya tenía buena línea de vista (posición 1, −18,8 dBm) las tres reciben menos potencia.
 
 ## Diferencias con el artículo
 
@@ -35,7 +60,7 @@ La potencia se calcula como en la ecuación del artículo: responsividad por pot
 
 ## Simulación completa
 
-`venv/bin/python -B simular.py` (necesita matplotlib, ya incluido en `requirements.txt`). Tarda unos 10 segundos, usa semilla fija y deja las figuras en `figuras/` y las cifras en `resultados/resultados.json`.
+`venv/bin/python -B simular.py` (necesita matplotlib, ya incluido en `requirements.txt`). Tarda unos 4 minutos (la mayor parte son las soluciones), usa semilla fija y deja las figuras en `figuras/` y las cifras en `resultados/resultados.json`.
 
 ## Anexos
 
