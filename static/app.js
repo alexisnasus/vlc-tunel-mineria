@@ -36,7 +36,7 @@ const eje = (t, extra = {}) => ({title: {text: t, font: {size: 11, color: C.suav
 function tarjetas(d) {
   const sinLos = !d.los;
   const items = [
-    ["Potencia recibida", fmt(d.potencia_dbm), "dBm", "Pt por H, con Pt = 10 W", sinLos ? "alerta" : ""],
+    ["Potencia recibida", fmt(d.potencia_dbm), "dBm", "R por Pt por H, con Pt = 10 W", sinLos ? "alerta" : ""],
     ["Retardo RMS", fmt(d.retardo_ns, 2), "ns", "resolución de 0,25 ns", ""],
     ["Velocidad máxima", d.velocidad_mbps === null ? "—" : fmt(d.velocidad_mbps, 0), "Mb/s", "1 dividido en 10 veces el retardo", "bien"],
     ["Línea de vista", d.los ? "Sí" : "No", "", d.los ? "el LED cae en el campo del casco" : "casco girado: sin línea de vista", sinLos ? "alerta" : "bien"],
