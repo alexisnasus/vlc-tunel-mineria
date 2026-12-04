@@ -33,7 +33,9 @@ Para mostrarla:
 
 7. Con las soluciones apagadas, subir la temperatura del LED a 85 °C: la potencia baja unos 0,5 dB y el retardo no cambia.
 
-La tarjeta de radio muestra la potencia a la misma distancia según mediciones a 2,45 GHz en una mina, y el retardo RMS medido (4,9 ns).
+8. Mirar la tarjeta «Con el LED real»: aunque el canal admita cientos de Mb/s, con un LED blanco quedan unos 3 Mb/s; con filtro azul hasta 18 y con ecualizador hasta 63.
+
+La tarjeta de radio muestra la potencia a la misma distancia según mediciones a 2,45 GHz en una mina, y el retardo RMS medido del canal (4,9 ns), sin contar los equipos.
 
 Con las soluciones activadas el mapa tarda más (hasta unos 10 segundos) y se dibuja con una grilla más gruesa. Los valores de la demo son de una sola realización, así que difieren un poco de los promedios.
 
@@ -60,7 +62,11 @@ Ninguna solución gana en todo: donde la configuración actual ya tenía buena l
 
 ## Temperatura y comparación con radio
 
-La temperatura reduce la luz del LED (cerca de 10 % entre 25 y 85 °C) y sube el ruido térmico: la potencia baja 0,46 dB a 85 °C y el retardo RMS no cambia. La radio de referencia es una medición a 2,45 GHz en una mina: su retardo RMS medio es de 4,88 ns, contra 0,50 a 1,60 ns de la luz en las cinco posiciones. Cifras, fuentes y límites en `anexos/Resultados de la simulación.md`.
+La temperatura reduce la luz del LED (cerca de 10 % entre 25 y 85 °C) y sube el ruido térmico: la potencia baja 0,46 dB a 85 °C y el retardo RMS no cambia. La radio de referencia es una medición a 2,45 GHz en una mina: su retardo RMS medio es de 4,88 ns, contra 0,50 a 1,60 ns de la luz en las cinco posiciones. Esa ventaja vale solo para el canal. Cifras, fuentes y límites en `anexos/Resultados de la simulación.md`.
+
+## Ancho de banda del LED
+
+El LED limita la velocidad mucho antes que el canal: unos 3 Mb/s con LED blanco (menos que los 20 Mb/s del canal de radio), 14 a 17 Mb/s con filtro azul en el receptor y 33 a 41 Mb/s con filtro azul y ecualizador, con canal y LED juntos. El filtro deja pasar solo el 10 % de la potencia (10 dB menos). Figura `figuras/15_ancho_de_banda_led.png`.
 
 ## Diferencias con el artículo
 

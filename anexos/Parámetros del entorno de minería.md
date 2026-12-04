@@ -64,7 +64,17 @@ Además, la tabla de parámetros da un área de 1 cm² por elemento de pared. El
 | Temperatura a la que valen los 10 W | 25 °C en la unión del LED | supuesto propio |
 | Temperatura del receptor | 295 K más los mismos grados que sube el LED (peor caso: 82 °C) | supuesto propio |
 
-No se modela la corriente oscura del fotodiodo, que crece con la temperatura (se duplica cada 10 °C aproximadamente), ni el cambio del ancho de banda del LED.
+## Ancho de banda del LED (agregado propio, no es del artículo)
+
+| Parámetro | Valor | Origen |
+|---|---|---|
+| Ancho de banda del LED blanco | 2,5 MHz | medido en [Le Minh y otros, 2009](https://www.academia.edu/9100145/100Mb_s_NRZ_Visible_Light_Communications_Using_a_Postequalized_White_LED) |
+| Solo la parte azul, con filtro en el receptor | unos 14 MHz y 10 % de la potencia emitida | misma fuente |
+| Con filtro azul y ecualizador | 50 MHz | misma fuente |
+| Forma de la respuesta | paso bajo de primer orden, como límite aparte del canal | supuesto propio |
+| Frecuencia de corte de un fotodiodo de 1 cm² | cerca de 40 MHz a 70 V | [Hamamatsu S3590-08](https://www.hamamatsu.com/jp/en/product/optical-sensors/photodiodes/si-photodiodes/S3590-08.html) |
+
+La corriente oscura (máximo 6 nA a 25 °C en ese mismo fotodiodo) no se agrega al modelo: el artículo la agrupa con la corriente de fondo y su efecto es de 0,14 dB de relación señal a ruido en el peor caso. No se modela que el ancho de banda del LED cambie con la temperatura.
 
 ## Radio de comparación (agregado propio, no es del artículo)
 
