@@ -1,6 +1,6 @@
 # Resultados de la simulación (VLC en túnel de minería)
 
-Resultados del 28-11-2026. El modelo es `modelo_minero.py` y `simular.py` genera todo (en la raíz del repositorio), las figuras están en `figuras/` y los números crudos en `resultados/resultados.json`. Se regenera con `python3 -B simular.py` (unos 10 segundos, solo numpy y matplotlib, semilla fija). Modelo: artículo de Palacios Játiva et al., IEEE Access 2020 (en esta carpeta). Parámetros: `Parámetros del entorno de minería.md`. Enunciado: `Enunciado Proyecto 2-Simulación.pdf`.
+Resultados del 28-11-2026. El modelo es `modelo_minero.py` y `simular.py` genera todo (en la raíz del repositorio), las figuras están en `figuras/` y los números crudos en `resultados/resultados.json`. Se regenera con `python3 -B simular.py` (unos 4 minutos, solo numpy y matplotlib, semilla fija; la curva de inclinación y las soluciones están descritas en el README). Modelo: artículo de Palacios Játiva et al., IEEE Access 2020 (en esta carpeta). Parámetros: `Parámetros del entorno de minería.md`. Enunciado: `Enunciado Proyecto 2-Simulación.pdf`.
 
 ## Qué se simuló
 
@@ -70,4 +70,4 @@ Fuentes de la búsqueda: [Javaid et al., Sensors 2021, canales de minas de carb�
 - **Supuestos propios** (están también en el encabezado de `modelo_minero.py`): paredes en y = 0 e y = 3 con normales hacia adentro; área de cada elemento de pared 0,11 m² (la tabla dice 1 cm²); sombra con obstáculos distribuidos por el piso y exposición de 1 minuto; fórmula de dispersión con sen(θ) en lugar de sen(μ); disco de polvo horizontal a la altura del receptor; ancho de banda de ruido de 10 MHz.
 - **Convención de ángulos:** se usa la del artículo (ecs. 5 a 7). Con inclinación de 45° no importa si la inclinación se mide desde la vertical o la horizontal; el sentido de giro de la rotación sigue sin confirmarse.
 - **Resolución del retardo:** los retardos menores de unos 0,1 ns están por debajo de la resolución del modelo (0,25 ns); sirven para comparar, no como valores exactos.
-- **Ruido (ecs. 37 a 39):** calculado en `resultados.json` (sigma de unos 9,3 µA con 10 MHz) pero no entra en las métricas pedidas. Con el modelo actual la corriente de señal queda por debajo del ruido en las cinco posiciones (de 7,0 µA en la 1 a 1,3 µA en la 3).
+- **Ruido (ecs. 37 a 39):** calculado en `resultados.json` (sigma de 10 a 12 nA con 10 MHz) pero no entra en las métricas pedidas. La corriente de señal va de 13,2 µA en la posición 1 a 2,4 µA en la 3, o sea una relación señal a ruido de unos 61 y 47 dB. En el primer término térmico de la ecuación 39 se usa la capacitancia por unidad de área (el artículo escribe η, la letra que antes usa para el índice de refracción).
