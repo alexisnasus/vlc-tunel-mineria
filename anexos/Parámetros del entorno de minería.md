@@ -55,6 +55,31 @@ El artículo no da un ancho de banda de ruido numérico en esas tablas: el model
 
 Además, la tabla de parámetros da un área de 1 cm² por elemento de pared. El modelo usa 0,11 m² (lo que cubre cada celda de 0,33 por 0,33 m), porque con 1 cm² el rebote desaparece y el retardo RMS no cuadra con la tabla de resultados del artículo.
 
+## Temperatura (agregado propio, no es del artículo)
+
+| Parámetro | Valor | Origen |
+|---|---|---|
+| Luz que pierde el LED blanco | cerca de 10 % al pasar la unión de 25 a 85 °C | [Kusuma, Pattison y Bugbee, 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7105460/) |
+| Forma de la pérdida | lineal, cerca de 0,17 % por grado | supuesto propio |
+| Temperatura a la que valen los 10 W | 25 °C en la unión del LED | supuesto propio |
+| Temperatura del receptor | 295 K más los mismos grados que sube el LED (peor caso: 82 °C) | supuesto propio |
+
+No se modela la corriente oscura del fotodiodo, que crece con la temperatura (se duplica cada 10 °C aproximadamente), ni el cambio del ancho de banda del LED.
+
+## Radio de comparación (agregado propio, no es del artículo)
+
+Mediciones a 2,45 GHz en la mina experimental CANMET (Val d'Or, Canadá), a 40 m de profundidad, en una galería de 4 a 5 m de ancho: [Coulibaly y otros, Progress In Electromagnetics Research B, vol. 50, pp. 219-234, 2013](https://www.academia.edu/175816487/Experimental_Characterization_of_a_Mimo_Underground_Mine_Channel_at_2_45_GHZ). Se usan los valores de una sola antena (SISO) con línea de vista, medidos entre 1 y 26 m.
+
+| Parámetro | Valor | Origen |
+|---|---|---|
+| Exponente de pérdida n | 1,5 | medido |
+| Desviación de la sombra σ | 3,24 dB | medido |
+| Retardo RMS medio y máximo (umbral de 10 dB) | 4,88 y 8,54 ns | medido |
+| Pérdida a 1 m | la del espacio libre, 40,2 dB | supuesto propio (el estudio no publica el valor) |
+| Potencia transmitida y antenas | 20 dBm, 0 dBi | supuesto propio |
+
+La pérdida es $PL(d) = PL(1\,\mathrm{m}) + 10\,n\,\log_{10}(d)$. La radio se considera con línea de vista en las cinco posiciones, porque girar el casco no tapa una antena omnidireccional.
+
 ## Resultados del artículo que sirven de punto de comparación
 
 Potencia recibida con receptor a 1,8 m de altura: máxima −20,43 dB, mínima −45,10 dB, media −31,87 dB, desviación 4,91 dB y percentil 90 en −25,58 dB (sección VII-D). Retardo RMS en todo el túnel (tabla 4): media 2,09 ns, desviación 1,77 ns, percentil 90 de 4,58 ns y máximo de 8,28 ns. Conclusiones del autor: la sombra baja mucho la componente en línea de vista, y el polvo aporta poco a la ganancia pero genera mucha dispersión temporal. Si nuestra simulación reproduce estas tendencias, sirve como validación.

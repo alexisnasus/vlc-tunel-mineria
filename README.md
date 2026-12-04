@@ -20,7 +20,7 @@ Windows: `venv\Scripts\python -B servidor.py`
 
 Abrir `http://127.0.0.1:8050` en el navegador. Cerrar con Ctrl+C. Funciona sin internet, salvo las tipografías, que se descargan de Google Fonts si hay conexión.
 
-Se puede mover la posición, altura, inclinación y rotación del casco, la inclinación y rotación del LED, y las condiciones del túnel (polvo, maquinaria, irregularidad de las paredes, escenario ideal). Los botones «Posición 1» a «Posición 5» llevan el receptor a las cinco posiciones del enunciado.
+Se puede mover la posición, altura, inclinación y rotación del casco, la inclinación y rotación del LED, y las condiciones del túnel (polvo, maquinaria, temperatura del LED, irregularidad de las paredes, escenario ideal). Los botones «Posición 1» a «Posición 5» llevan el receptor a las cinco posiciones del enunciado.
 
 Para mostrarla:
 
@@ -30,6 +30,10 @@ Para mostrarla:
 4. Subir el polvo y la altura de la maquinaria: casi no cambia el resultado.
 5. Volver a la Posición 3 con la inclinación en 45° y activar «Tres luminarias»: vuelve la línea de vista (unos −24,7 dBm).
 6. Dejar solo «Casco con cinco fotodiodos»: unos −25,2 dBm y el retardo baja de 1,75 a 0,2 ns.
+
+7. Con las soluciones apagadas, subir la temperatura del LED a 85 °C: la potencia baja unos 0,5 dB y el retardo no cambia.
+
+La tarjeta de radio muestra la potencia a la misma distancia según mediciones a 2,45 GHz en una mina, y el retardo RMS medido (4,9 ns).
 
 Con las soluciones activadas el mapa tarda más (hasta unos 10 segundos) y se dibuja con una grilla más gruesa. Los valores de la demo son de una sola realización, así que difieren un poco de los promedios.
 
@@ -53,6 +57,10 @@ No son parte del artículo. Se comparan con la misma potencia total (10 W) y la 
 | Retardo RMS (ns) | 1,60 | 1,49 | 0,23 | 0,88 |
 
 Ninguna solución gana en todo: donde la configuración actual ya tenía buena línea de vista (posición 1, −18,8 dBm) las tres reciben menos potencia.
+
+## Temperatura y comparación con radio
+
+La temperatura reduce la luz del LED (cerca de 10 % entre 25 y 85 °C) y sube el ruido térmico: la potencia baja 0,46 dB a 85 °C y el retardo RMS no cambia. La radio de referencia es una medición a 2,45 GHz en una mina: su retardo RMS medio es de 4,88 ns, contra 0,50 a 1,60 ns de la luz en las cinco posiciones. Cifras, fuentes y límites en `anexos/Resultados de la simulación.md`.
 
 ## Diferencias con el artículo
 

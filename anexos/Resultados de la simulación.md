@@ -1,6 +1,6 @@
 # Resultados de la simulación (VLC en túnel de minería)
 
-Resultados del 28-11-2026. El modelo es `modelo_minero.py` y `simular.py` genera todo (en la raíz del repositorio), las figuras están en `figuras/` y los números crudos en `resultados/resultados.json`. Se regenera con `python3 -B simular.py` (unos 4 minutos, solo numpy y matplotlib, semilla fija; la curva de inclinación y las soluciones están descritas en el README). Modelo: artículo de Palacios Játiva et al., IEEE Access 2020 (en esta carpeta). Parámetros: `Parámetros del entorno de minería.md`. Enunciado: `Enunciado Proyecto 2-Simulación.pdf`.
+Resultados del 28-11-2026, ampliados el 04-12-2026 con temperatura, inclinación, soluciones y radio medida. El modelo es `modelo_minero.py` y `simular.py` genera todo (en la raíz del repositorio), las figuras están en `figuras/` y los números crudos en `resultados/resultados.json`. Se regenera con `python3 -B simular.py` (unos 4 minutos, solo numpy y matplotlib, semilla fija; la curva de inclinación y las soluciones están descritas en el README). Modelo: artículo de Palacios Játiva et al., IEEE Access 2020 (en esta carpeta). Parámetros: `Parámetros del entorno de minería.md`. Enunciado: `Enunciado Proyecto 2-Simulación.pdf`.
 
 ## Qué se simuló
 
@@ -49,21 +49,67 @@ La forma coincide (misma tendencia con la distancia, la posición 3 como la peor
 - **Sombra:** con obstáculos de hasta 2 m (lo que dice el artículo) y 5 por minuto, la potencia casi no cambia (menos de 0,1 dB). Subiendo la altura máxima de la maquinaria a 4,5 m, baja entre 0,4 y 1,6 dB según la posición (`07_sensibilidad_sombra.png`). El artículo dice que la sombra reduce «significativamente» la línea de vista; nuestra lectura de su modelo no lo reproduce. Las dos razones son que el casco está a 1,8 m y la luz viene de arriba, y que el artículo dice que la posición de los obstáculos es U[0,25] m, que no cabe en el túnel de 6 × 3 m, así que los obstáculos se reparten por el piso del túnel (supuesto propio).
 - **Polvo:** la luz dispersada es menos del 0,25 % de la línea de vista incluso con partículas de reflectancia 1 (`08_sensibilidad_polvo.png`), y el retardo RMS casi no cambia. El artículo también dice que el polvo aporta poco a la ganancia, pero en su figura 13 la dispersión llega a 0,75 % de la línea de vista, unas 30 veces más que la nuestra con ρ = 0,1 y unas 3 veces más que con ρ = 1.
 
+## Efecto de la temperatura
+
+Figura `14_temperatura.png`. El LED blanco entrega cerca de 10 % menos de luz cuando su unión pasa de 25 a 85 °C ([Kusuma, Pattison y Bugbee, 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7105460/)); se supone que la pérdida es lineal y que el receptor sube los mismos grados sobre los 295 K del artículo, lo que es un peor caso.
+
+| Temperatura de unión del LED | 25 °C | 60 °C | 85 °C |
+|---|---|---|---|
+| Potencia en la posición 1 (dBm) | −18,8 | −19,0 | −19,2 |
+| Potencia en la posición 3 (dBm) | −26,2 | −26,4 | −26,6 |
+| Relación señal a ruido en la posición 1 (dB) | 60,9 | 60,1 | 59,5 |
+| Relación señal a ruido en la posición 3 (dB) | 47,4 | 46,4 | 45,7 |
+
+La potencia baja 0,46 dB en todas las posiciones a 85 °C y el retardo RMS no cambia, porque no depende de cuánta potencia sale. La relación señal a ruido (dato adicional) baja entre 1,4 y 1,6 dB. Comparada con la orientación del casco (unos 7 dB en la posición 3), la temperatura pesa poco. No se modelan la corriente oscura del fotodiodo ni el cambio del ancho de banda del LED.
+
+## Inclinación del casco en la posición 3
+
+Figura `10_inclinacion_casco_posicion3.png`. Con la rotación fija en 45°, la línea de vista se pierde sobre los 36,7° de inclinación: a 36° llegan −21,1 dBm con un retardo de 0,75 ns y a 37°, −26,3 dBm con 1,58 ns.
+
+## Soluciones simuladas
+
+No son parte del artículo. Misma potencia total (10 W) y misma área total de fotodiodo (1 cm²), casco a 45°. Tres luminarias en x = 1, 3 y 5 m que envían la misma señal; casco con cinco fotodiodos (uno en el eje y cuatro a 45°) del que se usa el que más recibe. Figuras `11` a `13`.
+
+| En el plano a 1,8 m | Actual | Tres luminarias | Cinco fotodiodos | Ambas |
+|---|---|---|---|---|
+| Potencia media (dBm) | −23,9 | −23,6 | −26,9 | −27,4 |
+| Potencia mínima (dBm) | −37,8 | −38,1 | −33,8 | −30,4 |
+| Retardo RMS medio (ns) | 1,14 | 1,31 | 0,41 | 1,04 |
+| Posiciones con línea de vista | 61 % | 91 % | 100 % | 100 % |
+
+| En la posición 3 | Actual | Tres luminarias | Cinco fotodiodos | Ambas |
+|---|---|---|---|---|
+| Potencia (dBm) | −26,2 | −24,3 | −25,2 | −26,7 |
+| Retardo RMS (ns) | 1,60 | 1,49 | 0,23 | 0,88 |
+
 ## Comparación con radiofrecuencia
 
-Figura `09_comparacion_rf.png` y lo siguiente. Es la parte más débil y hay que presentarla como orden de magnitud:
+Figura `09_comparacion_rf.png`. La referencia es radio a 2,45 GHz medida en una mina experimental ([Coulibaly y otros, 2013](https://www.academia.edu/175816487/Experimental_Characterization_of_a_Mimo_Underground_Mine_Channel_at_2_45_GHZ)), con línea de vista, 20 dBm y antenas de 0 dBi. Los parámetros y supuestos están en `Parámetros del entorno de minería.md`.
 
-- **Potencia:** radiofrecuencia a 2,4 GHz con 20 dBm y antenas de 0 dBi, en espacio libre, daría entre −28,8 dBm (posición 1) y −32,2 dBm (posición 5). Nuestro VLC recibe entre −18,8 y −26,2 dBm. **No son comparables directamente**: uno es la potencia calculada como en el artículo (responsividad por potencia óptica recibida) con un LED de iluminación de 10 W y el otro es potencia de radio, y la radio en un túnel real suele perder menos que en espacio libre. Sirve solo como referencia.
-- **Retardo y velocidad máxima:** con la regla del artículo (velocidad máxima ≤ 1 / (10 × retardo RMS)), nuestro canal VLC permite del orden de 60 Mb/s en la posición 3 y de 130 a 200 Mb/s en las demás. Para radio a 2,4 GHz en minas, una búsqueda web dio que el retardo RMS es menor de 60 ns en la mayoría de los puntos (Nerguizian et al., mina de veta angosta; **solo se vio el resumen de la búsqueda, no el paper**), lo que daría al menos 1,7 Mb/s. Esto es solo del canal: el límite real de VLC lo suele poner el ancho de banda del LED, que no se calculó.
+| Posición | Potencia VLC (dBm) | Potencia de radio (dBm) | Retardo RMS de VLC (ns) | Velocidad máxima de VLC (Mb/s) |
+|---|---|---|---|---|
+| 1 | −18,8 | −26,8 | 0,50 | 200 |
+| 2 | −19,6 | −27,1 | 0,64 | 155 |
+| 3 | −26,2 | −27,9 | 1,60 | 63 |
+| 4 | −21,8 | −28,3 | 0,78 | 128 |
+| 5 | −23,6 | −29,3 | 0,73 | 137 |
 
-Fuentes de la búsqueda: [Javaid et al., Sensors 2021, canales de minas de carbón a 2,4 y 5 GHz](https://pmc.ncbi.nlm.nih.gov/articles/PMC8433738), [Coulibaly et al., canal MIMO en una mina a 2,45 GHz](https://jpier.org/issues/PIERB.html?vol=50).
+Para la radio, el retardo RMS medido es de 4,88 ns de media y 8,54 ns de máximo, o sea unos 20 Mb/s con el valor medio (regla del artículo: velocidad máxima ≤ 1 / (10 × retardo RMS)).
+
+- **Retardo, que es la comparación principal:** en las cinco posiciones el de la luz es entre 3 y 10 veces menor que la media medida en radio. En el plano completo, el peor punto de la luz (4,92 ns) queda al nivel de la radio media.
+- **El umbral no favorece a la luz:** la medición de radio descarta los trayectos que quedan 10 dB bajo el mayor y nuestras cifras usan todos. Con el mismo umbral, nuestro retardo baja a menos de la resolución del modelo en las posiciones 1, 2 y 5, a 0,06 ns en la 4 y a 1,20 ns en la 3.
+- **Potencia, solo como orden de magnitud:** una es potencia calculada como en el artículo con un LED de 10 W y la otra es potencia de radio de 20 dBm. La radio pierde poco con la distancia (2,5 dB entre la posición 1 y la 5, contra 4,8 dB de la luz) y no le afecta girar el casco; su sombra varía ±3,2 dB.
+- **Límites:** es otra mina (galería de 4 a 5 m de ancho), una medición frente a una simulación, la pérdida a 1 m es supuesta y el ancho de banda del LED, que suele ser el límite real de VLC, no se calculó.
+
+Como referencia adicional, un estudio en minas de carbón ([Javaid y otros, 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8433738/)) reporta retardos RMS de radio de 2,4 a 10 ns con línea de vista, en distancias de 10 a 500 m.
 
 ## Recomendaciones que salen de los resultados
 
-1. **La orientación del receptor pesa más que la sombra y que el polvo.** En la posición 3 se pierden unos 7 dB sin que haya obstáculo alguno. Conviene un receptor con campo de visión más ancho o varios fotodiodos orientados distinto en el casco.
-2. **Más de un emisor.** Con un solo LED hay zonas del túnel sin línea de vista (franja oscura del mapa). Una fila de luminarias a lo largo del túnel, como se usa en minas, las cubre.
-3. **Diseñar con las paredes como apoyo.** Donde no hay línea de vista, el enlace depende de las reflexiones en la roca (−26 dBm en la posición 3). Esa señal llega con más retardo (1,6 ns contra 0,5 a 0,8 ns), así que conviene una modulación tolerante a la interferencia entre símbolos.
-4. **Tratar el polvo y la maquinaria como margen de enlace, no como el problema principal,** salvo que la maquinaria sea más alta que el casco y pase entre el emisor y el receptor.
+1. **La orientación del receptor pesa más que la sombra, el polvo y la temperatura.** En la posición 3 se pierden unos 7 dB sin que haya obstáculo alguno.
+2. **Casco con varios fotodiodos si importa la velocidad y tolerar la inclinación:** baja el retardo en la posición 3 de 1,60 a 0,23 ns y da línea de vista en todas las posiciones del plano, a cambio de potencia media.
+3. **Más de un emisor para cubrir zonas sin línea de vista:** tres luminarias suben la línea de vista de 61 a 91 % de las posiciones y la potencia en la posición 3 en 1,9 dB, pero reparten la potencia y restan donde ya había buena señal.
+4. **Diseñar con las paredes como apoyo.** Donde no hay línea de vista el enlace depende de las reflexiones, que llegan con más retardo, así que conviene una modulación tolerante a la interferencia entre símbolos.
+5. **Tratar polvo, maquinaria y temperatura como margen de enlace,** salvo que la maquinaria sea más alta que el casco y pase entre el emisor y el receptor.
 
 ## Notas y supuestos
 
