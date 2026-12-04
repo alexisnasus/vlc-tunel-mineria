@@ -223,8 +223,10 @@ def a_dbm(w):
 
 
 def ruido_sigma(p_opt):
-    """Desviación del ruido de disparo y térmico (ecs. 38 y 39), con corriente de señal = RESP * p_opt."""
+    """Desviación del ruido de disparo y térmico (ecs. 38 y 39), con corriente de señal = RESP * p_opt.
+    En el primer término térmico el artículo escribe eta (la letra que usa antes para el índice de refracción);
+    va la capacitancia por unidad de área, la misma del segundo término."""
     sh = 2 * Q_E * RESP * p_opt * BN + 2 * Q_E * I_BG * I2 * BN
-    th = (8 * np.pi * K_B * T_K / G_LAZO * N_REF * AP * I2 * BN ** 2
+    th = (8 * np.pi * K_B * T_K / G_LAZO * C_PD * AP * I2 * BN ** 2
           + 16 * np.pi ** 2 * K_B * T_K * GAM_FET / GM * C_PD ** 2 * AP ** 2 * I3 * BN ** 3)
     return float(np.sqrt(sh + th))

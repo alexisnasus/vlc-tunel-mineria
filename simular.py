@@ -183,9 +183,8 @@ guarda("09_comparacion_rf.png")
 # 8. Ruido y relación señal a ruido (ecuaciones 37-39), solo como dato adicional
 sig = {}
 for k in ks:
-    p_opt = 10 ** (est[k]["Pr_dBm_media"] / 10) * 1e-3
-    s = m.RESP * p_opt
-    sig[k] = {"corriente_senal_A": s, "sigma_ruido_A": m.ruido_sigma(p_opt)}
+    s = 10 ** (est[k]["Pr_dBm_media"] / 10) * 1e-3          # Pr ya incluye la responsividad (ec. 37)
+    sig[k] = {"corriente_senal_A": s, "sigma_ruido_A": m.ruido_sigma(s / m.RESP)}
 salida["ruido"] = {"BN_Hz": m.BN, **{str(k): v_ for k, v_ in sig.items()}}
 
 with open(os.path.join(RES, "resultados.json"), "w") as f:

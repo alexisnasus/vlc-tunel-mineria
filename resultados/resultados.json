@@ -146,24 +146,24 @@
  "ruido": {
   "BN_Hz": 10000000.0,
   "1": {
-   "corriente_senal_A": 7.017525162764562e-06,
-   "sigma_ruido_A": 9.287191763732324e-06
+   "corriente_senal_A": 1.3240613514650116e-05,
+   "sigma_ruido_A": 1.1907460614996866e-08
   },
   "2": {
-   "corriente_senal_A": 5.83028989974858e-06,
-   "sigma_ruido_A": 9.287191559195099e-06
+   "corriente_senal_A": 1.1000546980657699e-05,
+   "sigma_ruido_A": 1.1602560294561102e-08
   },
   "3": {
-   "corriente_senal_A": 1.2783199705061442e-06,
-   "sigma_ruido_A": 9.287190774980394e-06
+   "corriente_senal_A": 2.411924472653102e-06,
+   "sigma_ruido_A": 1.0350643137665945e-08
   },
   "4": {
-   "corriente_senal_A": 3.480986717853209e-06,
-   "sigma_ruido_A": 9.28719115445647e-06
+   "corriente_senal_A": 6.567899467647564e-06,
+   "sigma_ruido_A": 1.0974285095043475e-08
   },
   "5": {
-   "corriente_senal_A": 2.32383316623205e-06,
-   "sigma_ruido_A": 9.287190955101716e-06
+   "corriente_senal_A": 4.384590879683113e-06,
+   "sigma_ruido_A": 1.0651213351811479e-08
   }
  }
 }
