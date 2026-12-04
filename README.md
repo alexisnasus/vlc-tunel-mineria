@@ -27,7 +27,7 @@ Para mostrarla:
 1. Posición 1: unos −18,8 dBm, con línea de vista.
 2. Posición 3: se pierde la línea de vista y la potencia baja a unos −27 dBm. Es el efecto de la orientación del casco.
 3. Inclinación del casco en 0°: se recupera la línea de vista (unos −18 dBm).
-4. Subir el polvo y la altura de la maquinaria: casi no cambia el resultado.
+4. Subir el polvo y la altura de la maquinaria: cambia menos de 1 dB. Después volver a dejarlos en 0,1 y 2 m.
 5. Volver a la Posición 3 con la inclinación en 45° y activar «Tres luminarias»: vuelve la línea de vista (unos −24,7 dBm).
 6. Dejar solo «Casco con cinco fotodiodos»: unos −25,2 dBm y el retardo baja de 1,75 a 0,2 ns.
 
