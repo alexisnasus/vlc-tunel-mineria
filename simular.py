@@ -166,32 +166,12 @@ salida["sensibilidad_polvo"] = {"rho_particulas": barrido_r, **res_r}
 fig, ax = plt.subplots(1, 2, figsize=(8.5, 3.4))
 ax[0].plot(barrido_r, res_r["Pr_dBm"], "o-"); ax[0].set_xlabel("Reflectancia de las partículas"); ax[0].set_ylabel("Potencia (dBm)")
 ax[1].plot(barrido_r, res_r["DRMS_ns"], "o-"); ax[1].set_xlabel("Reflectancia de las partículas"); ax[1].set_ylabel("Retardo RMS (ns)")
-ax[0].set_ylim(-14, -11); ax[1].set_ylim(0, 1)   # mismos rangos que otras figuras: muestra que casi no cambia
+p0 = float(np.mean(res_r["Pr_dBm"])); ax[0].set_ylim(p0 - 1.5, p0 + 1.5); ax[1].set_ylim(0, 1)   # ventana de 3 dB: muestra que casi no cambia
 for a_ in ax:
     a_.grid(alpha=.3)
 fig.suptitle("Efecto del polvo, posición 1 (N = 40)")
 guarda("08_sensibilidad_polvo.png")
 
-# 7. Comparación con radiofrecuencia (modelo de espacio libre; ver resultados.md para los límites)
-F_RF, PT_RF_DBM = 2.4e9, 20.0
-lam = 3e8 / F_RF
-rf = {k: PT_RF_DBM - 20 * np.log10(4 * np.pi * dist[k] / lam) for k in dist}
-salida["rf_espacio_libre_dBm"] = {str(k): float(v_) for k, v_ in rf.items()}
-plt.figure(figsize=(6.4, 3.6))
-plt.plot(ks, [est[k]["Pr_dBm_media"] for k in ks], "o-", label="VLC realista (Pt = 10 W óptica)")
-plt.plot(ks, [rf[k] for k in ks], "s--", label="RF 2,4 GHz, espacio libre (Pt = 20 dBm)")
-plt.xlabel("Posición del receptor"); plt.ylabel("Potencia recibida (dBm)"); plt.legend(fontsize=8); plt.grid(alpha=.3)
-plt.title("Comparación de potencia recibida")
-guarda("09_comparacion_rf.png")
-
-# 8. Ruido y relación señal a ruido (ecuaciones 37-39), solo como dato adicional
-sig = {}
-for k in ks:
-    s = 10 ** (est[k]["Pr_dBm_media"] / 10) * 1e-3          # Pr ya incluye la responsividad (ec. 37)
-    sig[k] = {"corriente_senal_A": s, "sigma_ruido_A": m.ruido_sigma(s / m.RESP)}
-salida["ruido"] = {"BN_Hz": m.BN, **{str(k): v_ for k, v_ in sig.items()}}
-
-# 9. Posición 3: inclinación del casco (rotación fija en 45°), con las mismas N_MC realizaciones de la sección 3
 def repetir(estado):
     """Vuelve a crear las paredes de una realización y devuelve el estado con el que sigue el polvo."""
     g = np.random.default_rng()
@@ -206,6 +186,51 @@ def azar(estado):
     return g
 
 
+# 7. Comparación con radiofrecuencia: radio a 2,45 GHz medida en una mina (Coulibaly et al., 2013)
+lam = 3e8 / 2.4e9
+rf_libre = {k: 20.0 - 20 * np.log10(4 * np.pi * dist[k] / lam) for k in dist}      # referencia anterior
+salida["rf_espacio_libre_dBm"] = {str(k): float(v_) for k, v_ in rf_libre.items()}
+rf = {k: float(m.radio_dbm(dist[k])) for k in dist}
+drms_umbral = {}
+for k, p in m.POSICIONES.items():
+    d_ = []
+    for e in estados[k]:
+        c, n_, e2 = repetir(e)
+        cir, _ = m.canal(p, m.N_TX_REAL, m.N_RX_REAL, c, n_, azar(e2))
+        d_.append(m.retardo_rms(cir, umbral_db=10)[0] * 1e9)
+    drms_umbral[k] = float(np.mean(d_))
+vel = lambda ns: None if ns < 0.01 else 1000 / (10 * ns)      # cota del artículo: 1 / (10 DRMS), en Mb/s
+salida["radio_mina"] = {
+    "frecuencia_Hz": m.F_RF, "Pt_dBm": m.PT_RF_DBM, "n": m.RF_N, "sombra_dB": m.RF_SOMBRA_DB,
+    "Pr_dBm": {str(k): rf[k] for k in rf}, "DRMS_ns_medido": m.RF_DRMS_NS, "DRMS_ns_max_medido": m.RF_DRMS_MAX_NS,
+    "velocidad_Mbps_radio": vel(m.RF_DRMS_NS),
+    "velocidad_Mbps_vlc": {str(k): vel(est[k]["DRMS_ns_media"]) for k in est},
+    "DRMS_ns_vlc_umbral_10dB": {str(k): v_ for k, v_ in drms_umbral.items()}}
+fig, ax = plt.subplots(1, 2, figsize=(9.2, 3.7))
+r = np.array([rf[k] for k in ks])
+ax[0].plot(ks, [est[k]["Pr_dBm_media"] for k in ks], "o-", label="VLC (10 W ópticos)")
+ax[0].plot(ks, r, "s--", color="C1", label="Radio 2,45 GHz en mina (20 dBm)")
+ax[0].fill_between(ks, r - m.RF_SOMBRA_DB, r + m.RF_SOMBRA_DB, color="C1", alpha=.18, label="± σ de sombra de la radio")
+ax[0].plot(ks, [rf_libre[k] for k in ks], ":", color="gray", label="Radio en espacio libre")
+ax[0].set_ylabel("Potencia recibida (dBm)"); ax[0].legend(fontsize=7, loc="lower left"); ax[0].set_ylim(-43, -15)
+ax[1].bar([str(k) for k in ks], [est[k]["DRMS_ns_media"] for k in ks], label="VLC (media por posición)")
+ax[1].axhline(m.RF_DRMS_NS, color="C1", ls="--", label="Radio en mina, media medida")
+ax[1].axhline(m.RF_DRMS_MAX_NS, color="C1", ls=":", label="Radio en mina, máximo medido")
+ax[1].set_ylabel("Retardo RMS (ns)"); ax[1].legend(fontsize=7); ax[1].set_ylim(0, 11.5)
+for a_ in ax:
+    a_.set_xlabel("Posición del receptor"); a_.grid(alpha=.3)
+ax[0].set_xticks(ks); ax[0].set_xticklabels([str(k) for k in ks])
+fig.suptitle("VLC simulado frente a radio medida en una mina")
+guarda("09_comparacion_rf.png")
+
+# 8. Ruido y relación señal a ruido (ecuaciones 37-39), solo como dato adicional
+sig = {}
+for k in ks:
+    s = 10 ** (est[k]["Pr_dBm_media"] / 10) * 1e-3          # Pr ya incluye la responsividad (ec. 37)
+    sig[k] = {"corriente_senal_A": s, "sigma_ruido_A": m.ruido_sigma(s / m.RESP)}
+salida["ruido"] = {"BN_Hz": m.BN, **{str(k): v_ for k, v_ in sig.items()}}
+
+# 9. Posición 3: inclinación del casco (rotación fija en 45°), con las mismas N_MC realizaciones de la sección 3
 reales3 = [repetir(e) for e in estados[3]]
 incl = np.arange(0, 91, 1.0)
 pr_m, pr_s, dr_m = [], [], []
@@ -320,6 +345,32 @@ fig.colorbar(im, ax=ax, label="Potencia recibida (dBm)")
 fig.suptitle("Potencia en el plano a 1,8 m (casco a 45°)")
 plt.savefig(os.path.join(FIG, "13_soluciones_mapa.png"), dpi=140)
 plt.close()
+
+# 11. Temperatura: el LED blanco entrega menos luz al calentarse y el receptor genera más ruido térmico.
+#     El retardo RMS no cambia, porque no depende de cuánta potencia sale.
+t_led = np.arange(25.0, 86.0, 5.0)
+calor = t_led - m.T_LED_REF
+delta = [float(10 * np.log10(m.factor_led(c_))) for c_ in calor]
+pr_t = {k: [est[k]["Pr_dBm_media"] + d_ for d_ in delta] for k in est}
+snr_t = {}
+for k in est:
+    snr_t[k] = []
+    for c_, p_ in zip(calor, pr_t[k]):
+        s = 10 ** (p_ / 10) * 1e-3
+        snr_t[k].append(float(20 * np.log10(s / m.ruido_sigma(s / m.RESP, c_))))
+salida["temperatura"] = {"temp_led_C": t_led.tolist(), "delta_Pr_dB": delta,
+                         "Pr_dBm_por_posicion": {str(k): v_ for k, v_ in pr_t.items()},
+                         "SNR_dB_por_posicion": {str(k): v_ for k, v_ in snr_t.items()}}
+fig, ax = plt.subplots(1, 2, figsize=(9, 3.6))
+for k in est:
+    ax[0].plot(t_led, pr_t[k], "o-", ms=3, label=f"Posición {k}")
+    ax[1].plot(t_led, snr_t[k], "o-", ms=3, label=f"Posición {k}")
+ax[0].set_ylabel("Potencia recibida (dBm)"); ax[1].set_ylabel("Relación señal a ruido (dB)")
+for a_ in ax:
+    a_.set_xlabel("Temperatura de unión del LED (°C)"); a_.grid(alpha=.3)
+ax[0].legend(fontsize=7, ncol=2); ax[0].set_ylim(-29, -16)
+fig.suptitle("Efecto de la temperatura (el receptor sube los mismos grados que el LED)")
+guarda("14_temperatura.png")
 
 with open(os.path.join(RES, "resultados.json"), "w") as f:
     json.dump(salida, f, indent=1, ensure_ascii=False)

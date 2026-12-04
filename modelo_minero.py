@@ -67,6 +67,16 @@ I_BG, I2, I3 = 10e-9, 0.562, 0.0868
 C_PD, GAM_FET, GM, G_LAZO = 112e-8, 1.5, 0.03, 10.0
 BN = 10e6                          # S6
 
+# --- Temperatura ---
+T_LED_REF = 25.0                   # temperatura de unión del LED a la que se toman los 10 W, °C (supuesto)
+ALFA_LED = 0.10 / 60.0             # luz que pierde el LED blanco por grado: ~10 % entre 25 y 85 °C (Kusuma et al., 2020)
+
+# --- Radio de referencia medida en una mina (Coulibaly et al., PIER B, vol. 50, 2013; 2,45 GHz, una antena) ---
+F_RF = 2.45e9
+PT_RF_DBM = 20.0                   # supuesto, con antenas de 0 dBi
+RF_N, RF_SOMBRA_DB = 1.5, 3.24     # exponente de pérdida y desviación de la sombra, con línea de vista, 1 a 26 m
+RF_DRMS_NS, RF_DRMS_MAX_NS = 4.88, 8.54    # retardo RMS medido (media y máximo), umbral de 10 dB
+
 
 def normal_tx(rot_deg, incl_deg):
     """Ecuación 5 del artículo: n = [sin b cos a, sin b sin a, -cos b] (apunta hacia abajo)."""
@@ -250,10 +260,13 @@ def sistema(rx, n_tx, normales, cen, nor, azar, luminarias=None, sombra=True, po
     return sumas[j][0], sumas[j][1], j, [r[j][1]["los"] > 0 for r in por_led]
 
 
-def retardo_rms(cir):
-    """Ecuaciones 35 y 36: media y desviación del retardo ponderadas por h²."""
+def retardo_rms(cir, umbral_db=None):
+    """Ecuaciones 35 y 36: media y desviación del retardo ponderadas por h².
+    Con umbral_db se descartan los trayectos que quedan esa cantidad de dB bajo el mayor (como en las mediciones de radio)."""
     p = np.arange(len(cir)) * DT
     w = cir ** 2
+    if umbral_db is not None:
+        w = np.where(w >= w.max() * 10 ** (-umbral_db / 10), w, 0.0)
     s = w.sum()
     if s <= 0:
         return 0.0, 0.0
@@ -261,20 +274,34 @@ def retardo_rms(cir):
     return float(np.sqrt((((p - mu) ** 2) * w).sum() / s)), float(mu)
 
 
-def potencia_dbm(h):
+def factor_led(calor=0.0):
+    """Fracción de la potencia óptica que entrega el LED con `calor` grados sobre la referencia (lineal)."""
+    return 1.0 - ALFA_LED * calor
+
+
+def potencia_dbm(h, calor=0.0):
     """Potencia recibida como en la ecuación 37 del artículo: responsividad por Pt por h, en dBm."""
-    return a_dbm(RESP * PT * h)
+    return a_dbm(RESP * PT * factor_led(calor) * h)
+
+
+def radio_dbm(d):
+    """Potencia de radio a d metros: PL(d) = PL(1 m) + 10 n log10(d).
+    PL(1 m) se toma igual al espacio libre (supuesto: el estudio no publica ese valor)."""
+    pl_1m = 20 * np.log10(4 * np.pi / (C / F_RF))
+    return PT_RF_DBM - pl_1m - 10 * RF_N * np.log10(d)
 
 
 def a_dbm(w):
     return 10 * np.log10(np.maximum(w, 1e-30) / 1e-3)
 
 
-def ruido_sigma(p_opt):
+def ruido_sigma(p_opt, calor=0.0):
     """Desviación del ruido de disparo y térmico (ecs. 38 y 39), con corriente de señal = RESP * p_opt.
     En el primer término térmico el artículo escribe eta (la letra que usa antes para el índice de refracción);
-    va la capacitancia por unidad de área, la misma del segundo término."""
+    va la capacitancia por unidad de área, la misma del segundo término.
+    Con `calor` el receptor sube la misma cantidad de grados sobre los 295 K del artículo."""
+    t = T_K + calor
     sh = 2 * Q_E * RESP * p_opt * BN + 2 * Q_E * I_BG * I2 * BN
-    th = (8 * np.pi * K_B * T_K / G_LAZO * C_PD * AP * I2 * BN ** 2
-          + 16 * np.pi ** 2 * K_B * T_K * GAM_FET / GM * C_PD ** 2 * AP ** 2 * I3 * BN ** 3)
+    th = (8 * np.pi * K_B * t / G_LAZO * C_PD * AP * I2 * BN ** 2
+          + 16 * np.pi ** 2 * K_B * t * GAM_FET / GM * C_PD ** 2 * AP ** 2 * I3 * BN ** 3)
     return float(np.sqrt(sh + th))
