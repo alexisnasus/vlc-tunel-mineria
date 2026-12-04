@@ -19,6 +19,8 @@ function pinta(i) {
 function lee() {
   const p = Object.fromEntries(IDS.map(i => [i, +el[i].value]));
   p.ideal = $("ideal").checked;
+  p.tres_led = $("tres_led").checked;
+  p.multi_pd = $("multi_pd").checked;
   return p;
 }
 async function pide(ruta, p) {
@@ -36,11 +38,11 @@ const eje = (t, extra = {}) => ({title: {text: t, font: {size: 11, color: C.suav
 function tarjetas(d) {
   const sinLos = !d.los;
   const items = [
-    ["Potencia recibida", fmt(d.potencia_dbm), "dBm", "R por Pt por H, con Pt = 10 W", sinLos ? "alerta" : ""],
+    ["Potencia recibida", fmt(d.potencia_dbm), "dBm", d.pds.length > 1 ? "el mejor de 5 fotodiodos" : "R por Pt por H, con Pt = 10 W", sinLos ? "alerta" : ""],
     ["Retardo RMS", fmt(d.retardo_ns, 2), "ns", "resolución de 0,25 ns", ""],
     ["Velocidad máxima", d.velocidad_mbps === null ? "—" : fmt(d.velocidad_mbps, 0), "Mb/s", "1 dividido en 10 veces el retardo", "bien"],
-    ["Línea de vista", d.los ? "Sí" : "No", "", d.los ? "el LED cae en el campo del casco" : "casco girado: sin línea de vista", sinLos ? "alerta" : "bien"],
-    ["Distancia LED a casco", fmt(d.distancia, 2), "m", "", ""],
+    ["Línea de vista", d.los ? "Sí" : "No", "", d.los ? (d.leds.length > 1 ? `con ${d.los_leds.filter(Boolean).length} de ${d.leds.length} luminarias` : "el LED cae en el campo del casco") : "casco girado: sin línea de vista", sinLos ? "alerta" : "bien"],
+    ["Distancia LED a casco", fmt(d.distancia, 2), "m", d.leds.length > 1 ? "a la luminaria más cercana que se ve" : "", ""],
     ["Radio 2,4 GHz", fmt(d.rf_dbm), "dBm", "referencia, espacio libre, 20 dBm", ""],
   ];
   $("tarjetas").innerHTML = items.map(([t, v, u, n, c]) =>
@@ -69,10 +71,11 @@ function tunel(d) {
     {type: "scatter3d", mode: "lines", x: ex, y: ey, z: ez, line: {color: "rgba(255,255,255,.28)", width: 2}, hoverinfo: "skip", showlegend: false},
     {type: "scatter3d", mode: "markers", x: d.pared.map(p => p[0]), y: d.pared.map(p => p[1]), z: d.pared.map(p => p[2]),
       marker: {size: 1.6, color: "rgba(143,166,255,.35)"}, hoverinfo: "skip", name: "Pared"},
-    linea(d.tx, d.rx, d.los ? C.verde : C.rosa, 6, d.los ? "solid" : "dash", d.los ? "Línea de vista" : "Sin línea de vista"),
-    linea(d.tx, sum(d.tx, d.n_tx), C.ambar, 5, "solid", "Eje del LED"),
-    linea(d.rx, sum(d.rx, d.n_rx), C.cian, 5, "solid", "Eje del casco"),
-    {type: "scatter3d", mode: "markers+text", x: [d.tx[0]], y: [d.tx[1]], z: [d.tx[2]], text: ["LED"], textposition: "top center",
+    ...d.leds.map((t, i) => linea(t, d.rx, d.los_leds[i] ? C.verde : C.rosa, 6, d.los_leds[i] ? "solid" : "dash", d.los_leds[i] ? "Línea de vista" : "Sin línea de vista")),
+    ...d.leds.map(t => linea(t, sum(t, d.n_tx), C.ambar, 5, "solid", "Eje del LED")),
+    ...d.pds.filter((_, i) => i !== d.pd_elegido).map(n => linea(d.rx, sum(d.rx, n.map(v => 0.7 * v)), "rgba(111,224,255,.35)", 3, "solid", "Otro fotodiodo")),
+    linea(d.rx, sum(d.rx, d.n_rx), C.cian, 5, "solid", d.pds.length > 1 ? "Fotodiodo elegido" : "Eje del casco"),
+    {type: "scatter3d", mode: "markers+text", x: d.leds.map(t => t[0]), y: d.leds.map(t => t[1]), z: d.leds.map(t => t[2]), text: d.leds.map(() => "LED"), textposition: "top center",
       marker: {size: 7, color: C.ambar}, textfont: {color: C.ambar}, name: "Emisor", hoverinfo: "name"},
     {type: "scatter3d", mode: "markers+text", x: [d.rx[0]], y: [d.rx[1]], z: [d.rx[2]], text: ["Casco"], textposition: "top center",
       marker: {size: 7, color: C.cian}, textfont: {color: C.cian}, name: "Receptor", hoverinfo: "name"},
@@ -105,7 +108,7 @@ function mapa(d, rx) {
   Plotly.react("g_mapa", [
     {type: "heatmap", x: d.x, y: d.y, z: d.z, colorscale: "Viridis", colorbar: {title: {text: "dBm", font: {size: 10}}, thickness: 10, tickfont: {size: 10}},
       hovertemplate: "X %{x:.1f} m · Y %{y:.1f} m<br>%{z:.1f} dBm<extra></extra>"},
-    {type: "scatter", mode: "markers", x: [d.tx[0]], y: [d.tx[1]], marker: {symbol: "star", size: 14, color: C.ambar, line: {color: "#000", width: 1}}, hoverinfo: "skip"},
+    {type: "scatter", mode: "markers", x: d.leds.map(t => t[0]), y: d.leds.map(t => t[1]), marker: {symbol: "star", size: 14, color: C.ambar, line: {color: "#000", width: 1}}, hoverinfo: "skip"},
     {type: "scatter", mode: "markers", x: [rx[0]], y: [rx[1]], marker: {symbol: "x", size: 11, color: "#fff", line: {width: 2}}, hoverinfo: "skip"},
   ], {...base, showlegend: false, margin: {l: 52, r: 10, t: 6, b: 38}, xaxis: eje("Largo X (m)"), yaxis: eje("Ancho Y (m)")}, CONF);
 }
@@ -129,7 +132,7 @@ async function actualiza() {
 function programa() { clearTimeout(espera); espera = setTimeout(actualiza, 180); }
 
 IDS.forEach(i => { pinta(i); el[i].addEventListener("input", () => { pinta(i); marcaPreset(); }); el[i].addEventListener("change", programa); });
-$("ideal").addEventListener("change", programa);
+["ideal", "tres_led", "multi_pd"].forEach(i => $(i).addEventListener("change", programa));
 
 const pre = $("presets");
 Object.entries(POS).forEach(([k, [x, y, z]]) => {

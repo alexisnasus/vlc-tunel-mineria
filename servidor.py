@@ -45,21 +45,34 @@ def prepara(p):
     return realista, semilla, cen, nor, n_tx, n_rx, sombra
 
 
+def soluciones(p, realista, n_rx):
+    """Orientaciones de los fotodiodos y luminarias según las soluciones activadas."""
+    if p.get("multi_pd"):
+        ang = (float(p["rx_rot"]), float(p["rx_inc"])) if realista else (0.0, 0.0)
+        normales = m.normales_casco(*ang)
+    else:
+        normales = [n_rx]
+    luminarias = m.LUMINARIAS if p.get("tres_led") else [m.TX]
+    return normales, luminarias
+
+
 def canal(p, rx):
     realista, semilla, cen, nor, n_tx, n_rx, sombra = prepara(p)
-    rng = np.random.default_rng(semilla + 1000)
-    cir, comp = m.canal(rx, n_tx, n_rx, cen, nor, rng, sombra=sombra, polvo=realista)
-    return cir, comp, cen, n_tx, n_rx
+    normales, luminarias = soluciones(p, realista, n_rx)
+    cir, comp, j, los_led = m.sistema(rx, n_tx, normales, cen, nor, lambda: np.random.default_rng(semilla + 1000),
+                                      luminarias=luminarias, sombra=sombra, polvo=realista)
+    return cir, comp, cen, n_tx, normales, j, luminarias, los_led
 
 
 def api_canal(p):
     rx = np.array([float(p["rx_x"]), float(p["rx_y"]), float(p["rx_z"])])
-    cir, comp, cen, n_tx, n_rx = canal(p, rx)
+    cir, comp, cen, n_tx, normales, j, luminarias, los_led = canal(p, rx)
     h = sum(comp.values())
     p_dbm = float(m.potencia_dbm(h))
     drms = float(m.retardo_rms(cir)[0] * 1e9)
-    dist = float(np.linalg.norm(rx - m.TX))
-    rf = 20.0 - 20 * np.log10(4 * np.pi * dist / (3e8 / 2.4e9))
+    con_los = [t for t, v in zip(luminarias, los_led) if v] or luminarias
+    dist = float(min(np.linalg.norm(rx - t) for t in con_los))
+    rf = 20.0 - 20 * np.log10(4 * np.pi * np.linalg.norm(rx - m.TX) / (3e8 / 2.4e9))
     t_ns = np.arange(m.N_BINS) * m.DT * 1e9
     nz = np.nonzero(cir)[0]
     lo, hi = (float(t_ns[nz[0]]) - 1, float(t_ns[nz[-1]]) + 2) if len(nz) else (0.0, 40.0)
@@ -73,8 +86,9 @@ def api_canal(p):
         "los": bool(comp["los"] > 0),
         "comp": {k: float(comp[k]) for k in ("los", "nlos", "sca")},
         "cir": {"t": t_ns[sel].tolist(), "h": cir[sel].tolist()},
-        "tx": m.TX.tolist(), "rx": rx.tolist(),
-        "n_tx": np.asarray(n_tx).tolist(), "n_rx": np.asarray(n_rx).tolist(),
+        "leds": [t.tolist() for t in luminarias], "los_leds": [bool(v) for v in los_led], "rx": rx.tolist(),
+        "n_tx": np.asarray(n_tx).tolist(), "n_rx": np.asarray(normales[j]).tolist(),
+        "pds": [np.asarray(n).tolist() for n in normales], "pd_elegido": j,
         "pared": cen[::7].tolist(),
         "dim": [m.LX, m.LY, m.LZ],
     }
@@ -82,16 +96,19 @@ def api_canal(p):
 
 def api_mapa(p):
     realista, semilla, cen, nor, n_tx, n_rx, sombra = prepara(p)
-    xs = np.linspace(0.25, 5.75, 24)
-    ys = np.linspace(0.125, 2.875, 12)
+    normales, luminarias = soluciones(p, realista, n_rx)
+    pesado = len(normales) > 1 or len(luminarias) > 1       # con soluciones se usa una grilla más gruesa
+    xs = np.linspace(0.25, 5.75, 16 if pesado else 24)
+    ys = np.linspace(0.19, 2.81, 8) if pesado else np.linspace(0.125, 2.875, 12)
     z = float(p["rx_z"])
     Z = np.zeros((len(ys), len(xs)))
     for i, x in enumerate(xs):
         for j, y in enumerate(ys):
-            rng = np.random.default_rng(semilla + 1000)
-            _, comp = m.canal(np.array([x, y, z]), n_tx, n_rx, cen, nor, rng, sombra=sombra, polvo=realista)
+            _, comp, _, _ = m.sistema(np.array([x, y, z]), n_tx, normales, cen, nor,
+                                      lambda: np.random.default_rng(semilla + 1000),
+                                      luminarias=luminarias, sombra=sombra, polvo=realista)
             Z[j, i] = m.potencia_dbm(sum(comp.values()))
-    return {"x": xs.tolist(), "y": ys.tolist(), "z": Z.tolist(), "tx": m.TX.tolist()}
+    return {"x": xs.tolist(), "y": ys.tolist(), "z": Z.tolist(), "leds": [t.tolist() for t in luminarias]}
 
 
 RUTAS = {"/api/canal": api_canal, "/api/mapa": api_mapa}
