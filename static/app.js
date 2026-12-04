@@ -4,7 +4,7 @@ const C = {fondo: "#08080c", linea: "rgba(255,255,255,.075)", texto: "#f4f4f6", 
 const FUENTE = {family: "Geist, system-ui, sans-serif", color: C.texto, size: 11};
 const CONF = {displayModeBar: false, responsive: true};
 const UNIDAD = {rx_x: " m", rx_y: " m", rx_z: " m", rx_inc: "°", rx_rot: "°", tx_inc: "°", tx_rot: "°",
-  polvo: "", t_sombra: " min", alto_maq: " m", semilla: ""};
+  polvo: "", t_sombra: " min", alto_maq: " m", temp: " °C", semilla: ""};
 const IDS = Object.keys(UNIDAD);
 const POS = {1: [3, 1, 1.8], 2: [3, 1.5, 1.8], 3: [4, 2, 1.8], 4: [2.2, 2.5, 1.8], 5: [1, 2.5, 1.6]};
 
@@ -30,6 +30,7 @@ async function pide(ruta, p) {
   return j;
 }
 const fmt = (x, d = 1) => x.toFixed(d).replace(".", ",");
+const fmtPt = w => w > 9.995 ? "10" : fmt(w, 2);
 
 const base = {paper_bgcolor: C.fondo, plot_bgcolor: C.fondo, font: FUENTE};
 const eje = (t, extra = {}) => ({title: {text: t, font: {size: 11, color: C.suave}}, gridcolor: C.linea,
@@ -38,12 +39,12 @@ const eje = (t, extra = {}) => ({title: {text: t, font: {size: 11, color: C.suav
 function tarjetas(d) {
   const sinLos = !d.los;
   const items = [
-    ["Potencia recibida", fmt(d.potencia_dbm), "dBm", d.pds.length > 1 ? "el mejor de 5 fotodiodos" : "R por Pt por H, con Pt = 10 W", sinLos ? "alerta" : ""],
+    ["Potencia recibida", fmt(d.potencia_dbm), "dBm", d.pds.length > 1 ? `el mejor de 5 fotodiodos, Pt = ${fmtPt(d.pt_w)} W` : `R por Pt por H, con Pt = ${fmtPt(d.pt_w)} W`, sinLos ? "alerta" : ""],
     ["Retardo RMS", fmt(d.retardo_ns, 2), "ns", "resolución de 0,25 ns", ""],
     ["Velocidad máxima", d.velocidad_mbps === null ? "—" : fmt(d.velocidad_mbps, 0), "Mb/s", "1 dividido en 10 veces el retardo", "bien"],
     ["Línea de vista", d.los ? "Sí" : "No", "", d.los ? (d.leds.length > 1 ? `con ${d.los_leds.filter(Boolean).length} de ${d.leds.length} luminarias` : "el LED cae en el campo del casco") : "casco girado: sin línea de vista", sinLos ? "alerta" : "bien"],
     ["Distancia LED a casco", fmt(d.distancia, 2), "m", d.leds.length > 1 ? "a la luminaria más cercana que se ve" : "", ""],
-    ["Radio 2,4 GHz", fmt(d.rf_dbm), "dBm", "referencia, espacio libre, 20 dBm", ""],
+    ["Radio 2,45 GHz", fmt(d.rf_dbm), "dBm", `medida en una mina, 20 dBm; retardo ${fmt(d.rf_retardo_ns, 1)} ns`, ""],
   ];
   $("tarjetas").innerHTML = items.map(([t, v, u, n, c]) =>
     `<div class="tarjeta ${c}"><div class="t">${t}</div><div class="v">${v}<small>${u}</small></div><div class="n">${n}</div></div>`).join("");

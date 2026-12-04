@@ -56,6 +56,11 @@ def soluciones(p, realista, n_rx):
     return normales, luminarias
 
 
+def calentamiento(p):
+    """Grados sobre la temperatura de referencia del LED."""
+    return float(p.get("temp", m.T_LED_REF)) - m.T_LED_REF
+
+
 def canal(p, rx):
     realista, semilla, cen, nor, n_tx, n_rx, sombra = prepara(p)
     normales, luminarias = soluciones(p, realista, n_rx)
@@ -68,11 +73,12 @@ def api_canal(p):
     rx = np.array([float(p["rx_x"]), float(p["rx_y"]), float(p["rx_z"])])
     cir, comp, cen, n_tx, normales, j, luminarias, los_led = canal(p, rx)
     h = sum(comp.values())
-    p_dbm = float(m.potencia_dbm(h))
+    calor = calentamiento(p)
+    p_dbm = float(m.potencia_dbm(h, calor))
     drms = float(m.retardo_rms(cir)[0] * 1e9)
     con_los = [t for t, v in zip(luminarias, los_led) if v] or luminarias
     dist = float(min(np.linalg.norm(rx - t) for t in con_los))
-    rf = 20.0 - 20 * np.log10(4 * np.pi * np.linalg.norm(rx - m.TX) / (3e8 / 2.4e9))
+    rf = m.radio_dbm(np.linalg.norm(rx - m.TX))
     t_ns = np.arange(m.N_BINS) * m.DT * 1e9
     nz = np.nonzero(cir)[0]
     lo, hi = (float(t_ns[nz[0]]) - 1, float(t_ns[nz[-1]]) + 2) if len(nz) else (0.0, 40.0)
@@ -83,6 +89,8 @@ def api_canal(p):
         "velocidad_mbps": None if drms < 0.01 else 1000 / (10 * drms),
         "distancia": dist,
         "rf_dbm": float(rf),
+        "rf_retardo_ns": m.RF_DRMS_NS,
+        "pt_w": float(m.PT * m.factor_led(calor)),
         "los": bool(comp["los"] > 0),
         "comp": {k: float(comp[k]) for k in ("los", "nlos", "sca")},
         "cir": {"t": t_ns[sel].tolist(), "h": cir[sel].tolist()},
@@ -107,7 +115,7 @@ def api_mapa(p):
             _, comp, _, _ = m.sistema(np.array([x, y, z]), n_tx, normales, cen, nor,
                                       lambda: np.random.default_rng(semilla + 1000),
                                       luminarias=luminarias, sombra=sombra, polvo=realista)
-            Z[j, i] = m.potencia_dbm(sum(comp.values()))
+            Z[j, i] = m.potencia_dbm(sum(comp.values()), calentamiento(p))
     return {"x": xs.tolist(), "y": ys.tolist(), "z": Z.tolist(), "leds": [t.tolist() for t in luminarias]}
 
 
