@@ -21,6 +21,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(AQUI, "static")
 PUERTO = 8050
 BLOQUEO = threading.Lock()   # el modelo guarda parámetros globales: un cálculo a la vez
+T_RESP = np.arange(0, 600e-9, m.DT)   # ventana de la respuesta del LED, como en simular.py
 
 
 @lru_cache(maxsize=64)
@@ -69,6 +70,12 @@ def canal(p, rx):
     return cir, comp, cen, n_tx, normales, j, luminarias, los_led
 
 
+def velocidad_enlace(cir, f3db):
+    """Mb/s con canal y LED juntos: la respuesta al impulso pasada por el LED. None si no llega señal."""
+    drms = m.retardo_rms(np.convolve(cir, np.exp(-2 * np.pi * f3db * T_RESP)))[0]
+    return None if drms <= 0 else float(1e-6 / (10 * drms))
+
+
 def api_canal(p):
     rx = np.array([float(p["rx_x"]), float(p["rx_y"]), float(p["rx_z"])])
     cir, comp, cen, n_tx, normales, j, luminarias, los_led = canal(p, rx)
@@ -87,7 +94,7 @@ def api_canal(p):
         "potencia_dbm": p_dbm,
         "retardo_ns": drms,
         "velocidad_mbps": None if drms < 0.01 else 1000 / (10 * drms),
-        "led_mbps": [float(m.velocidad_led_mbps(f)) for _, f, _ in m.LEDS],
+        "enlace_mbps": [velocidad_enlace(cir, f) for _, f, _ in m.LEDS],
         "filtro_db": float(10 * np.log10(m.LEDS[1][2])),
         "distancia": dist,
         "rf_dbm": float(rf),

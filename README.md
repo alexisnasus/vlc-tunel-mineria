@@ -33,7 +33,7 @@ Para mostrarla:
 
 7. Con las soluciones apagadas, subir la temperatura del LED a 85 °C: la potencia baja unos 0,5 dB y el retardo no cambia.
 
-8. Mirar la tarjeta «Con el LED real»: aunque el canal admita cientos de Mb/s, con un LED blanco quedan unos 3 Mb/s; con filtro azul hasta 18 y con ecualizador hasta 63.
+8. Volver a la Posición 1 y mirar la tarjeta «Con el LED real»: aunque el canal admita cientos de Mb/s, con un LED blanco quedan unos 3 Mb/s; con filtro azul unos 15 y con ecualizador unos 40, contando canal y LED juntos.
 
 La tarjeta de radio muestra la potencia a la misma distancia según mediciones a 2,45 GHz en una mina, y el retardo RMS medido del canal (4,9 ns), sin contar los equipos.
 
