@@ -23,6 +23,9 @@ Supuestos propios, donde el artículo es ambiguo (todos están también en «Res
       dispersión (el artículo escribe sin(mu), con mu = cos(theta_s), que parece un error de notación).
   S5. Los dispersores se reparten en un disco horizontal de radio 1 m a la altura del receptor.
   S6. Ancho de banda de ruido: 10 MHz (el artículo no lo da; su cota Rb <= 1/(10 DRMS) da unos 12 MHz).
+  S7. El ancho de banda del LED no entra en la respuesta al impulso: se trata como un límite de velocidad
+      aparte y el enlace queda con el menor entre ese límite y el del canal. No se modelan la menor
+      responsividad en el azul, la atenuación ni el ruido que agrega el ecualizador.
 """
 import numpy as np
 
@@ -76,6 +79,14 @@ F_RF = 2.45e9
 PT_RF_DBM = 20.0                   # supuesto, con antenas de 0 dBi
 RF_N, RF_SOMBRA_DB = 1.5, 3.24     # exponente de pérdida y desviación de la sombra, con línea de vista, 1 a 26 m
 RF_DRMS_NS, RF_DRMS_MAX_NS = 4.88, 8.54    # retardo RMS medido (media y máximo), umbral de 10 dB
+
+# --- Ancho de banda del LED (S7) ---
+# LED blanco medido por Le Minh et al., IEEE Photonics Technology Letters, vol. 21, n.º 15, 2009: la luz blanca
+# responde hasta 2,5 MHz; solo su parte azul (10 % de la potencia emitida) hasta unos 14 MHz; con filtro azul y
+# ecualizador en el receptor, 50 MHz. Cada variante: nombre, ancho de banda a 3 dB (Hz) y fracción de potencia.
+LEDS = (("LED blanco", 2.5e6, 1.0),
+        ("Con filtro azul", 14e6, 0.10),
+        ("Con filtro azul y ecualizador", 50e6, 0.10))
 
 
 def normal_tx(rot_deg, incl_deg):
@@ -282,6 +293,16 @@ def factor_led(calor=0.0):
 def potencia_dbm(h, calor=0.0):
     """Potencia recibida como en la ecuación 37 del artículo: responsividad por Pt por h, en dBm."""
     return a_dbm(RESP * PT * factor_led(calor) * h)
+
+
+def retardo_led(f3db):
+    """Retardo RMS (s) del LED solo, tomado como paso bajo de primer orden, con el peso h² de las ecs. 35 y 36."""
+    return 1.0 / (4 * np.pi * f3db)
+
+
+def velocidad_led_mbps(f3db):
+    """La misma cota del artículo, Rb <= 1/(10 DRMS), aplicada al LED, en Mb/s."""
+    return 1e-6 / (10 * retardo_led(f3db))
 
 
 def radio_dbm(d):

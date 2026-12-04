@@ -216,11 +216,11 @@ ax[0].set_ylabel("Potencia recibida (dBm)"); ax[0].legend(fontsize=7, loc="lower
 ax[1].bar([str(k) for k in ks], [est[k]["DRMS_ns_media"] for k in ks], label="VLC (media por posición)")
 ax[1].axhline(m.RF_DRMS_NS, color="C1", ls="--", label="Radio en mina, media medida")
 ax[1].axhline(m.RF_DRMS_MAX_NS, color="C1", ls=":", label="Radio en mina, máximo medido")
-ax[1].set_ylabel("Retardo RMS (ns)"); ax[1].legend(fontsize=7); ax[1].set_ylim(0, 11.5)
+ax[1].set_ylabel("Retardo RMS del canal (ns)"); ax[1].legend(fontsize=7); ax[1].set_ylim(0, 11.5)
 for a_ in ax:
     a_.set_xlabel("Posición del receptor"); a_.grid(alpha=.3)
 ax[0].set_xticks(ks); ax[0].set_xticklabels([str(k) for k in ks])
-fig.suptitle("VLC simulado frente a radio medida en una mina")
+fig.suptitle("VLC simulado frente a radio medida en una mina (solo el canal, sin los equipos)")
 guarda("09_comparacion_rf.png")
 
 # 8. Ruido y relación señal a ruido (ecuaciones 37-39), solo como dato adicional
@@ -371,6 +371,66 @@ for a_ in ax:
 ax[0].legend(fontsize=7, ncol=2); ax[0].set_ylim(-29, -16)
 fig.suptitle("Efecto de la temperatura (el receptor sube los mismos grados que el LED)")
 guarda("14_temperatura.png")
+
+# 12. Ancho de banda del LED: límite de velocidad aparte del canal, que no cambia (S7). El enlace queda con el menor
+#     de los dos. Como control se calcula también cada respuesta al impulso pasada por el LED (convolución).
+t_resp = np.arange(0, 600e-9, m.DT)
+canal_mbps = {k: vel(est[k]["DRMS_ns_media"]) for k in est}
+radio_mbps = vel(m.RF_DRMS_NS)
+irs = {}
+for k, p in m.POSICIONES.items():
+    irs[k] = []
+    for e in estados[k]:
+        c, n_, e2 = repetir(e)
+        irs[k].append(m.canal(p, m.N_TX_REAL, m.N_RX_REAL, c, n_, azar(e2))[0])
+variantes = []
+for nombre, f3db, frac in m.LEDS:
+    resp_led = np.exp(-2 * np.pi * f3db * t_resp)
+    lim = m.velocidad_led_mbps(f3db)
+    d_pr = float(10 * np.log10(frac))
+    fila = {"nombre": nombre, "f3dB_Hz": f3db, "fraccion_potencia": frac, "DRMS_ns_led": m.retardo_led(f3db) * 1e9,
+            "velocidad_Mbps_led": lim, "delta_Pr_dB": d_pr, "Pr_dBm": {}, "SNR_dB": {},
+            "velocidad_Mbps_enlace": {}, "velocidad_Mbps_convolucionada": {}}
+    for k in est:
+        pr = est[k]["Pr_dBm_media"] + d_pr
+        s = 10 ** (pr / 10) * 1e-3
+        conv = float(np.mean([m.retardo_rms(np.convolve(h_, resp_led))[0] * 1e9 for h_ in irs[k]]))
+        fila["Pr_dBm"][str(k)] = pr
+        fila["SNR_dB"][str(k)] = float(20 * np.log10(s / m.ruido_sigma(s / m.RESP)))
+        fila["velocidad_Mbps_enlace"][str(k)] = min(lim, canal_mbps[k])
+        fila["velocidad_Mbps_convolucionada"][str(k)] = vel(conv)
+    variantes.append(fila)
+salida["ancho_de_banda_led"] = {"velocidad_Mbps_canal": {str(k): v_ for k, v_ in canal_mbps.items()},
+                                "velocidad_Mbps_radio": radio_mbps, "variantes": variantes}
+
+AZUL, NARANJA, TINTA = "#2a78d6", "#eb6834", "#1f1f1e"
+with plt.rc_context({"font.size": 9, "text.color": TINTA, "axes.labelcolor": TINTA, "xtick.color": TINTA,
+                     "ytick.color": TINTA, "axes.spines.top": False, "axes.spines.right": False}):
+    fig, ax = plt.subplots(2, 1, figsize=(7.4, 6.2), gridspec_kw={"height_ratios": [1.15, 1]})
+    mejor, peor = max(canal_mbps, key=canal_mbps.get), min(canal_mbps, key=canal_mbps.get)
+    filas = [(v_["nombre"], v_["velocidad_Mbps_led"], AZUL) for v_ in variantes]
+    filas += [(f"Canal VLC, posición {peor}", canal_mbps[peor], AZUL),
+              (f"Canal VLC, posición {mejor}", canal_mbps[mejor], AZUL),
+              ("Canal de radio en mina", radio_mbps, NARANJA)]
+    filas.sort(key=lambda f: f[1], reverse=True)
+    y = np.arange(len(filas))
+    ax[0].barh(y, [f[1] for f in filas], height=.62, color=[f[2] for f in filas])
+    for i, f in enumerate(filas):
+        ax[0].text(f[1] + 3, i, f"{f[1]:.0f}", va="center", fontsize=9)
+    ax[0].set_yticks(y); ax[0].set_yticklabels([f[0] for f in filas])
+    ax[0].set_xlim(0, 225); ax[0].set_xlabel("Velocidad máxima (Mb/s)"); ax[0].grid(axis="x", alpha=.25)
+    ax[0].set_axisbelow(True)
+    ax[0].set_title("Límites por separado (juntos rinden menos)", loc="left")
+    x = np.array(ks, dtype=float)
+    ax[1].plot(x - .12, [variantes[0]["Pr_dBm"][str(k)] for k in ks], "o", ms=8, color=AZUL, label="VLC sin filtro")
+    ax[1].plot(x, [variantes[1]["Pr_dBm"][str(k)] for k in ks], "o", ms=8, mfc="white", mew=2, color=AZUL,
+               label="VLC con filtro azul")
+    ax[1].plot(x + .12, [rf[k] for k in ks], "s", ms=7, color=NARANJA, label="Radio en mina (20 dBm)")
+    ax[1].set_xticks(ks); ax[1].set_xlabel("Posición del receptor"); ax[1].set_ylabel("Potencia recibida (dBm)")
+    ax[1].set_ylim(-40, -15); ax[1].grid(axis="y", alpha=.25)
+    ax[1].set_title("El precio del filtro azul: llega 10 dB menos", loc="left")
+    ax[1].legend(loc="upper center", bbox_to_anchor=(.5, -.24), ncol=3, frameon=False)
+    guarda("15_ancho_de_banda_led.png")
 
 with open(os.path.join(RES, "resultados.json"), "w") as f:
     json.dump(salida, f, indent=1, ensure_ascii=False)
