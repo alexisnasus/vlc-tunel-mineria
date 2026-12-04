@@ -140,66 +140,114 @@ def fase_total(mu, kr, km):
     return (kr * p_ray + km * p_mie) / ks
 
 
-def canal(rx, n_tx, n_rx, cen, nor, rng, sombra=True, polvo=True, n_disp=N_DISP):
-    """Devuelve la CIR (vector de N_BINS) y las ganancias DC de cada componente para un receptor."""
+def canales(rx, n_tx, normales, cen, nor, rng, sombra=True, polvo=True, n_disp=N_DISP, tx=None):
+    """Canal desde un LED en tx hasta un receptor en rx, para varias orientaciones del fotodiodo a la vez.
+    Devuelve una lista con (CIR, ganancias DC por componente), una por cada normal."""
+    tx = TX if tx is None else np.asarray(tx, float)
     rx = np.asarray(rx, float)
-    cir = np.zeros(N_BINS)
-    comp = {"los": 0.0, "nlos": 0.0, "sca": 0.0}
+    cirs = [np.zeros(N_BINS) for _ in normales]
+    comps = [{"los": 0.0, "nlos": 0.0, "sca": 0.0} for _ in normales]
 
-    def agrega(h, dist, clave):
+    def agrega(j, h, dist, clave):
         k = np.clip(np.round(dist / C / DT).astype(int), 0, N_BINS - 1)
-        np.add.at(cir, k, h)
-        comp[clave] += float(np.sum(h))
+        np.add.at(cirs[j], k, h)
+        comps[j][clave] += float(np.sum(h))
 
     # Línea de vista (ec. 9, con sombra ec. 20)
-    v = rx - TX
+    v = rx - tx
     d = np.linalg.norm(v)
     u = v / d
-    cphi, cpsi = float(u @ n_tx), float(-u @ n_rx)
-    if cphi > 0 and 0 < cpsi and np.arccos(min(cpsi, 1.0)) <= FOV:
-        h = (M + 1) * AP * cphi ** M * cpsi * G_CONC / (2 * np.pi * d ** 2)
-        if sombra:
-            h *= float(prob_libre(TX, rx)[0])
-        agrega(np.array([h]), np.array([d]), "los")
+    cphi = float(u @ n_tx)
+    libre = float(prob_libre(tx, rx)[0]) if sombra else 1.0
+    for j, n_rx in enumerate(normales):
+        cpsi = float(-u @ n_rx)
+        if cphi > 0 and 0 < cpsi and np.arccos(min(cpsi, 1.0)) <= FOV:
+            h = (M + 1) * AP * cphi ** M * cpsi * G_CONC / (2 * np.pi * d ** 2)
+            agrega(j, np.array([h * libre]), np.array([d]), "los")
 
     # Primer rebote en las paredes (ec. 14, con sombra ec. 21)
-    v1 = cen - TX
+    v1 = cen - tx
     d1 = np.linalg.norm(v1, axis=1)
     v2 = rx - cen
     d2 = np.linalg.norm(v2, axis=1)
     c_phi_iw = (v1 @ n_tx) / d1
     c_th_iw = -(v1 * nor).sum(1) / d1
     c_phi_wj = (v2 * nor).sum(1) / d2
-    c_th_wj = -(v2 @ n_rx) / d2
-    ok = (c_phi_iw > 0) & (c_th_iw > 0) & (c_phi_wj > 0) & (c_th_wj > np.cos(FOV))
-    h = np.zeros(len(cen))
-    h[ok] = ((M + 1) * AP * AREA_ELEMENTO * RHO_PARED / (2 * np.pi * d1[ok] ** 2 * d2[ok] ** 2)
-             * c_phi_iw[ok] ** M * c_th_iw[ok] * c_phi_wj[ok] * c_th_wj[ok] * G_CONC)
-    if sombra and ok.any():
-        h[ok] *= prob_libre(TX, cen[ok]) * prob_libre(cen[ok], rx)
-    agrega(h[ok], (d1 + d2)[ok], "nlos")
+    base = (c_phi_iw > 0) & (c_th_iw > 0) & (c_phi_wj > 0)
+    c_th_wj = [-(v2 @ n_rx) / d2 for n_rx in normales]
+    oks = [base & (c > np.cos(FOV)) for c in c_th_wj]
+    alguno = np.logical_or.reduce(oks)
+    p_pared = np.ones(len(cen))
+    if sombra and alguno.any():                       # la sombra no depende de hacia dónde mira el fotodiodo
+        p_pared[alguno] = prob_libre(tx, cen[alguno]) * prob_libre(cen[alguno], rx)
+    for j, ok in enumerate(oks):
+        h = np.zeros(len(cen))
+        h[ok] = ((M + 1) * AP * AREA_ELEMENTO * RHO_PARED / (2 * np.pi * d1[ok] ** 2 * d2[ok] ** 2)
+                 * c_phi_iw[ok] ** M * c_th_iw[ok] * c_phi_wj[ok] * c_th_wj[j][ok] * G_CONC)
+        h[ok] *= p_pared[ok]
+        agrega(j, h[ok], (d1 + d2)[ok], "nlos")
 
     # Dispersión por polvo (ec. 28)
     if polvo:
         r = RADIO_DISCO * np.sqrt(rng.uniform(size=n_disp))       # a = 1: uniforme en el disco
         ang = rng.uniform(-np.pi, np.pi, n_disp)
         s = rx + np.stack([r * np.cos(ang), r * np.sin(ang), np.zeros(n_disp)], axis=1)
-        w1 = s - TX
+        w1 = s - tx
         e1 = np.linalg.norm(w1, axis=1)
         w2 = rx - s
         e2 = np.linalg.norm(w2, axis=1)
         c_phi = (w1 @ n_tx) / e1
-        c_th = -(w2 @ n_rx) / e2
         mu = (w1 * w2).sum(1) / (e1 * e2)
         kr = rng.uniform(*KR_RANGO, n_disp)
         km = rng.uniform(*KM_RANGO, n_disp)
         gn = RHO_DISP * fase_total(mu, kr, km) * np.sqrt(np.clip(1 - mu ** 2, 0, 1)) / n_disp   # S4
         dtot = e1 + e2
-        oks = (c_phi > 0) & (c_th > np.cos(FOV))
-        hs = np.where(oks, AP * (M + 1) * gn / (2 * np.pi * dtot ** 2) * np.clip(c_phi, 0, 1) ** M
-                      * np.clip(c_th, 0, 1), 0.0)
-        agrega(hs, dtot, "sca")
-    return cir, comp
+        for j, n_rx in enumerate(normales):
+            c_th = -(w2 @ n_rx) / e2
+            ok = (c_phi > 0) & (c_th > np.cos(FOV))
+            hs = np.where(ok, AP * (M + 1) * gn / (2 * np.pi * dtot ** 2) * np.clip(c_phi, 0, 1) ** M
+                          * np.clip(c_th, 0, 1), 0.0)
+            agrega(j, hs, dtot, "sca")
+    return list(zip(cirs, comps))
+
+
+def canal(rx, n_tx, n_rx, cen, nor, rng, sombra=True, polvo=True, n_disp=N_DISP, tx=None):
+    """Devuelve la CIR (vector de N_BINS) y las ganancias DC de cada componente para un receptor."""
+    return canales(rx, n_tx, [n_rx], cen, nor, rng, sombra=sombra, polvo=polvo, n_disp=n_disp, tx=tx)[0]
+
+
+# --- Soluciones (propias, no son del artículo) ---
+LUMINARIAS = [np.array([x, TX[1], TX[2]]) for x in (1.0, 3.0, 5.0)]    # tres a lo largo del túnel
+INCL_PD = 45.0                                                          # fotodiodos laterales del casco
+
+
+def normales_casco(rot_deg, incl_deg, lateral=INCL_PD):
+    """Casco con cinco fotodiodos: uno en el eje del casco y cuatro abiertos «lateral» grados, cada 90 grados."""
+    a, b, t = np.deg2rad(rot_deg), np.deg2rad(incl_deg), np.deg2rad(lateral)
+    rz = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
+    ry = np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]])
+    locales = [np.array([0.0, 0.0, 1.0])]
+    locales += [np.array([np.sin(t) * np.cos(f), np.sin(t) * np.sin(f), np.cos(t)])
+                for f in np.deg2rad([0, 90, 180, 270])]
+    return [rz @ ry @ v for v in locales]
+
+
+def sistema(rx, n_tx, normales, cen, nor, azar, luminarias=None, sombra=True, polvo=True):
+    """Enlace con una o varias luminarias y uno o varios fotodiodos, con la misma potencia y el mismo área en total.
+    Las luminarias reparten la potencia en partes iguales y envían la misma señal, así que sus canales se suman.
+    Los fotodiodos se reparten el área y se usa el que más ganancia recibe.
+    «azar» es una función sin argumentos que entrega siempre el mismo generador, para que el polvo no cambie
+    de una luminaria a otra. Devuelve CIR, componentes, índice del fotodiodo elegido y línea de vista por luminaria."""
+    luminarias = [TX] if luminarias is None else luminarias
+    por_led = [canales(rx, n_tx, normales, cen, nor, azar(), sombra=sombra, polvo=polvo, tx=t) for t in luminarias]
+    reparto = len(luminarias) * len(normales)
+    sumas = []
+    for j in range(len(normales)):
+        cir = sum(r[j][0] for r in por_led) / reparto
+        comp = {k: sum(r[j][1][k] for r in por_led) / reparto for k in ("los", "nlos", "sca")}
+        sumas.append((cir, comp))
+    j = int(np.argmax([sum(c.values()) for _, c in sumas]))
+    return sumas[j][0], sumas[j][1], j, [r[j][1]["los"] > 0 for r in por_led]
 
 
 def retardo_rms(cir):

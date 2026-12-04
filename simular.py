@@ -94,8 +94,10 @@ ys = np.linspace(0.125, 2.875, 12)
 P = np.zeros((len(xs), len(ys)))
 D = np.zeros_like(P)
 cmap_w, cmap_n = m.paredes(rng)
+estados_mapa = {}
 for i, x in enumerate(xs):
     for j, y in enumerate(ys):
+        estados_mapa[i, j] = rng.bit_generator.state
         _, comp, h, d = medir((x, y, 1.8), m.N_TX_REAL, m.N_RX_REAL, cmap_w, cmap_n, rng)
         P[i, j] = m.potencia_dbm(h)
         D[i, j] = d
@@ -236,6 +238,88 @@ ax[0].text(46, ax[0].get_ylim()[0] + 1, "caso del artículo (45°)", rotation=90
            fontsize=8, color="gray")
 ax[0].set_title(f"Posición 3 según la inclinación del casco ({N_MC} realizaciones)")
 guarda("10_inclinacion_casco_posicion3.png")
+
+# 10. Soluciones: tres luminarias y casco con cinco fotodiodos, con las mismas realizaciones de las secciones 3 y 4
+CONFIGS = [("actual", "1 LED, 1 fotodiodo (actual)", False, False),
+           ("tres_luminarias", "3 luminarias, 1 fotodiodo", True, False),
+           ("cinco_fotodiodos", "1 LED, 5 fotodiodos", False, True),
+           ("ambas", "3 luminarias y 5 fotodiodos", True, True)]
+
+
+def solucion(rx, incl_rx, cen, nor, estado, tres, multi):
+    normales = m.normales_casco(45, incl_rx) if multi else [m.normal_rx(45, incl_rx)]
+    cir, comp, _, los = m.sistema(rx, m.N_TX_REAL, normales, cen, nor, lambda: azar(estado),
+                                  luminarias=m.LUMINARIAS if tres else None)
+    return float(m.potencia_dbm(sum(comp.values()))), m.retardo_rms(cir)[0] * 1e9, any(los)
+
+
+reales = {k: [repetir(e) for e in estados[k]] for k in m.POSICIONES}
+sol = {}
+incl_s = np.arange(0, 91, 2.0)
+for clave, nombre, tres, multi in CONFIGS:
+    posiciones = {}
+    for k, p in m.POSICIONES.items():
+        r = np.array([solucion(p, 45, c, n_, e, tres, multi) for c, n_, e in reales[k]])
+        posiciones[k] = {"Pr_dBm_media": float(r[:, 0].mean()), "Pr_dBm_sigma": float(r[:, 0].std()),
+                         "DRMS_ns_media": float(r[:, 1].mean()), "DRMS_ns_sigma": float(r[:, 1].std()),
+                         "linea_de_vista": bool(r[0, 2])}
+    curva = np.array([np.mean([solucion(m.POSICIONES[3], b, c, n_, e, tres, multi)[:2] for c, n_, e in reales[3]],
+                              axis=0) for b in incl_s])
+    plano = np.array([[solucion((x, y, 1.8), 45, cmap_w, cmap_n, estados_mapa[i, j], tres, multi)
+                       for j, y in enumerate(ys)] for i, x in enumerate(xs)])
+    pp, dd = plano[..., 0].ravel(), plano[..., 1].ravel()
+    sol[clave] = {"nombre": nombre, "posiciones": posiciones,
+                  "inclinacion_posicion3": {"inclinacion_deg": incl_s.tolist(), "Pr_dBm": curva[:, 0].tolist(),
+                                            "DRMS_ns": curva[:, 1].tolist()},
+                  "plano": {"Pr_dBm_media": float(pp.mean()), "Pr_dBm_min": float(pp.min()), "Pr_dBm_max": float(pp.max()),
+                            "DRMS_ns_media": float(dd.mean()), "DRMS_ns_p90": float(np.percentile(dd, 90)),
+                            "DRMS_ns_max": float(dd.max()),
+                            "fraccion_con_linea_de_vista": float(plano[..., 2].mean())},
+                  "_mapa": plano[..., 0]}
+mapas = {c: sol[c].pop("_mapa") for c in sol}
+salida["soluciones"] = sol
+
+fig, ax = plt.subplots(2, 1, figsize=(7, 5.8), sharex=True)
+for clave, nombre, *_ in CONFIGS:
+    pos = sol[clave]["posiciones"]
+    ax[0].plot(list(pos), [pos[k]["Pr_dBm_media"] for k in pos], "o-", label=nombre)
+    ax[1].plot(list(pos), [pos[k]["DRMS_ns_media"] for k in pos], "o-", label=nombre)
+ax[0].set_ylabel("Potencia recibida (dBm)"); ax[1].set_ylabel("Retardo RMS (ns)")
+ax[1].set_xlabel("Posición del receptor"); ax[1].set_xticks(list(m.POSICIONES))
+ax[0].legend(fontsize=8); ax[0].set_title("Antes y después en las cinco posiciones")
+for a_ in ax:
+    a_.grid(alpha=.3)
+guarda("11_soluciones_cinco_posiciones.png")
+
+fig, ax = plt.subplots(2, 1, figsize=(7, 5.8), sharex=True)
+for clave, nombre, *_ in CONFIGS:
+    c_ = sol[clave]["inclinacion_posicion3"]
+    ax[0].plot(incl_s, c_["Pr_dBm"], label=nombre)
+    ax[1].plot(incl_s, c_["DRMS_ns"], label=nombre)
+ax[0].set_ylabel("Potencia recibida (dBm)"); ax[1].set_ylabel("Retardo RMS (ns)")
+ax[1].set_xlabel("Inclinación del casco (grados)")
+ax[0].legend(fontsize=8); ax[0].set_title("Posición 3 según la inclinación del casco")
+for a_ in ax:
+    a_.axvline(45, ls=":", c="gray", lw=1); a_.grid(alpha=.3)
+guarda("12_soluciones_inclinacion.png")
+
+vmin = min(v_.min() for v_ in mapas.values())
+vmax = max(v_.max() for v_ in mapas.values())
+fig, ax = plt.subplots(2, 2, figsize=(10, 5.4), sharex=True, sharey=True, layout="constrained")
+for a_, (clave, nombre, tres, _) in zip(ax.ravel(), CONFIGS):
+    im = a_.pcolormesh(xs, ys, mapas[clave].T, shading="nearest", vmin=vmin, vmax=vmax)
+    for t in (m.LUMINARIAS if tres else [m.TX]):
+        a_.scatter(t[0], t[1], marker="*", s=110, c="red")
+    a_.annotate("3", m.POSICIONES[3][:2], color="white", fontsize=10, ha="center")
+    a_.set_title(nombre, fontsize=10)
+for a_ in ax[1]:
+    a_.set_xlabel("Largo X (m)")
+for a_ in ax[:, 0]:
+    a_.set_ylabel("Ancho Y (m)")
+fig.colorbar(im, ax=ax, label="Potencia recibida (dBm)")
+fig.suptitle("Potencia en el plano a 1,8 m (casco a 45°)")
+plt.savefig(os.path.join(FIG, "13_soluciones_mapa.png"), dpi=140)
+plt.close()
 
 with open(os.path.join(RES, "resultados.json"), "w") as f:
     json.dump(salida, f, indent=1, ensure_ascii=False)
