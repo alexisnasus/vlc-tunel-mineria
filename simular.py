@@ -69,9 +69,11 @@ guarda("02_cir_cinco_posiciones.png")
 
 # 3. Estadística de las cinco posiciones con N_MC realizaciones de paredes y polvo
 est = {}
+estados = {k: [] for k in m.POSICIONES}        # estado del azar de cada realización, para repetirlas más abajo
 for k, p in m.POSICIONES.items():
     pr, dr = [], []
     for _ in range(N_MC):
+        estados[k].append(rng.bit_generator.state)
         c, n_ = m.paredes(rng)
         _, comp, h, d = medir(p, m.N_TX_REAL, m.N_RX_REAL, c, n_, rng)
         pr.append(float(m.potencia_dbm(h)))
@@ -186,6 +188,54 @@ for k in ks:
     s = 10 ** (est[k]["Pr_dBm_media"] / 10) * 1e-3          # Pr ya incluye la responsividad (ec. 37)
     sig[k] = {"corriente_senal_A": s, "sigma_ruido_A": m.ruido_sigma(s / m.RESP)}
 salida["ruido"] = {"BN_Hz": m.BN, **{str(k): v_ for k, v_ in sig.items()}}
+
+# 9. Posición 3: inclinación del casco (rotación fija en 45°), con las mismas N_MC realizaciones de la sección 3
+def repetir(estado):
+    """Vuelve a crear las paredes de una realización y devuelve el estado con el que sigue el polvo."""
+    g = np.random.default_rng()
+    g.bit_generator.state = estado
+    c, n_ = m.paredes(g)
+    return c, n_, g.bit_generator.state
+
+
+def azar(estado):
+    g = np.random.default_rng()
+    g.bit_generator.state = estado
+    return g
+
+
+reales3 = [repetir(e) for e in estados[3]]
+incl = np.arange(0, 91, 1.0)
+pr_m, pr_s, dr_m = [], [], []
+for b in incl:
+    pr, dr = [], []
+    for c, n_, e in reales3:
+        _, _, h, d = medir(m.POSICIONES[3], m.N_TX_REAL, m.normal_rx(45, b), c, n_, azar(e))
+        pr.append(float(m.potencia_dbm(h))); dr.append(d)
+    pr_m.append(float(np.mean(pr))); pr_s.append(float(np.std(pr))); dr_m.append(float(np.mean(dr)))
+v3 = np.array(m.POSICIONES[3]) - m.TX
+v3 = v3 / np.linalg.norm(v3)
+finas = np.arange(0, 90, 0.01)
+con_los = [b for b in finas if -v3 @ m.normal_rx(45, b) >= np.cos(m.FOV)]
+limite = float(max(con_los))
+salida["inclinacion_posicion3"] = {"inclinacion_deg": incl.tolist(), "Pr_dBm_media": pr_m, "Pr_dBm_sigma": pr_s,
+                                   "DRMS_ns_media": dr_m, "limite_linea_de_vista_deg": limite}
+fig, ax = plt.subplots(2, 1, figsize=(7, 5.4), sharex=True)
+ax[0].plot(incl, pr_m)
+ax[0].fill_between(incl, np.array(pr_m) - pr_s, np.array(pr_m) + pr_s, alpha=.25)
+ax[0].set_ylabel("Potencia recibida (dBm)")
+ax[1].plot(incl, dr_m)
+ax[1].set_ylabel("Retardo RMS (ns)"); ax[1].set_xlabel("Inclinación del casco (grados)")
+for a_ in ax:
+    a_.axvline(limite, ls="--", c="red", lw=1)
+    a_.axvline(45, ls=":", c="gray", lw=1)
+    a_.grid(alpha=.3)
+ax[0].text(limite - 1, ax[0].get_ylim()[0] + 1, f"se pierde la línea de vista ({limite:.1f}°)", rotation=90,
+           ha="right", va="bottom", fontsize=8, color="red")
+ax[0].text(46, ax[0].get_ylim()[0] + 1, "caso del artículo (45°)", rotation=90, ha="left", va="bottom",
+           fontsize=8, color="gray")
+ax[0].set_title(f"Posición 3 según la inclinación del casco ({N_MC} realizaciones)")
+guarda("10_inclinacion_casco_posicion3.png")
 
 with open(os.path.join(RES, "resultados.json"), "w") as f:
     json.dump(salida, f, indent=1, ensure_ascii=False)
