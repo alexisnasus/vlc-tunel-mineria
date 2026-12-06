@@ -67,7 +67,7 @@ def canal(p, rx):
     normales, luminarias = soluciones(p, realista, n_rx)
     cir, comp, j, los_led = m.sistema(rx, n_tx, normales, cen, nor, lambda: np.random.default_rng(semilla + 1000),
                                       luminarias=luminarias, sombra=sombra, polvo=realista)
-    return cir, comp, cen, n_tx, normales, j, luminarias, los_led
+    return cir, comp, cen, n_tx, normales, j, luminarias, los_led, nor, sombra
 
 
 def velocidad_enlace(cir, f3db):
@@ -76,9 +76,38 @@ def velocidad_enlace(cir, f3db):
     return None if drms <= 0 else float(1e-6 / (10 * drms))
 
 
+def rebotes(led, rx, n_tx, n_rx, cen, nor, sombra, k=4, separacion=1.2):
+    """Los trozos de pared que más luz le mandan al casco en el primer rebote (misma cuenta que modelo_minero.canales),
+    elegidos de a uno y separados al menos `separacion` m para que las flechas no queden todas juntas."""
+    v1, v2 = cen - led, rx - cen
+    d1, d2 = np.linalg.norm(v1, axis=1), np.linalg.norm(v2, axis=1)
+    c_phi_iw = (v1 @ n_tx) / d1
+    c_th_iw = -(v1 * nor).sum(1) / d1
+    c_phi_wj = (v2 * nor).sum(1) / d2
+    c_th_wj = -(v2 @ n_rx) / d2
+    ok = (c_phi_iw > 0) & (c_th_iw > 0) & (c_phi_wj > 0) & (c_th_wj > np.cos(m.FOV))
+    if not ok.any():
+        return []
+    h = np.zeros(len(cen))
+    h[ok] = ((m.M + 1) * m.AP * m.AREA_ELEMENTO * m.RHO_PARED / (2 * np.pi * d1[ok] ** 2 * d2[ok] ** 2)
+             * c_phi_iw[ok] ** m.M * c_th_iw[ok] * c_phi_wj[ok] * c_th_wj[ok] * m.G_CONC)
+    if sombra:
+        h[ok] *= m.prob_libre(led, cen[ok]) * m.prob_libre(cen[ok], rx)
+    total = h.sum()
+    if total <= 0:
+        return []
+    elegidos = []
+    for i in np.argsort(-h):
+        if h[i] <= 0 or len(elegidos) >= k:
+            break
+        if all(np.linalg.norm(cen[i] - cen[j]) >= separacion for j in elegidos):
+            elegidos.append(int(i))
+    return [{"p": cen[i].tolist(), "parte": float(h[i] / total)} for i in elegidos]
+
+
 def api_canal(p):
     rx = np.array([float(p["rx_x"]), float(p["rx_y"]), float(p["rx_z"])])
-    cir, comp, cen, n_tx, normales, j, luminarias, los_led = canal(p, rx)
+    cir, comp, cen, n_tx, normales, j, luminarias, los_led, nor, sombra = canal(p, rx)
     h = sum(comp.values())
     calor = calentamiento(p)
     p_dbm = float(m.potencia_dbm(h, calor))
@@ -108,6 +137,7 @@ def api_canal(p):
         "pds": [np.asarray(n).tolist() for n in normales], "pd_elegido": j,
         "pared": cen[::7].tolist(),
         "dim": [m.LX, m.LY, m.LZ],
+        "rebotes": [rebotes(t, rx, n_tx, normales[j], cen, nor, sombra) for t in luminarias],
         "fov_deg": float(np.degrees(m.FOV)),
         "led_semiangulo_deg": float(np.degrees(m.PHI_MEDIA)),
     }

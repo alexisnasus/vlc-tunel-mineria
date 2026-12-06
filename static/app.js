@@ -111,6 +111,26 @@ function arco(c, a, b, r, color, texto) {
   ];
 }
 
+// Flechas de los rebotes en la pared: LED -> trozo de pared -> casco, con el grosor según cuánto aporta cada uno.
+function rebotes3d(d, ref) {
+  const lista = (d.rebotes && d.rebotes[ref]) || [], led = d.leds[ref], trazas = [], puntas = {x: [], y: [], z: [], u: [], v: [], w: []};
+  const flecha = (p, u) => { puntas.x.push(p[0]); puntas.y.push(p[1]); puntas.z.push(p[2]); puntas.u.push(u[0]); puntas.v.push(u[1]); puntas.w.push(u[2]); };
+  lista.forEach(r => {
+    const nombre = `Rebote en la pared (aporta ${Math.round(100 * r.parte)} % del rebote total)`;
+    trazas.push({type: "scatter3d", mode: "lines", x: [led[0], r.p[0], d.rx[0]], y: [led[1], r.p[1], d.rx[1]], z: [led[2], r.p[2], d.rx[2]],
+      line: {color: C.lila, width: 2 + Math.min(4, 14 * r.parte)}, name: nombre, hoverinfo: "name"});
+    const u1 = V.uni(V.res(r.p, led)), u2 = V.uni(V.res(d.rx, r.p));
+    flecha(r.p, u1); flecha(V.mas(d.rx, u2, -0.45), u2);   // la segunda punta queda antes del casco para que no se amontonen
+  });
+  if (lista.length) {
+    trazas.push({type: "scatter3d", mode: "markers", x: lista.map(r => r.p[0]), y: lista.map(r => r.p[1]), z: lista.map(r => r.p[2]),
+      marker: {size: 4, color: C.lila}, hoverinfo: "skip"});
+    trazas.push({type: "cone", ...puntas, anchor: "tip", sizemode: "absolute", sizeref: 0.28, colorscale: [[0, C.lila], [1, C.lila]],
+      showscale: false, hoverinfo: "skip", lighting: {ambient: 1, diffuse: 0}});
+  }
+  return trazas;
+}
+
 function tunel(d) {
   const [lx, ly, lz] = d.dim, FOV = d.fov_deg ?? 70, PHI = d.led_semiangulo_deg ?? 60;
   const cub = [[0,0,0],[lx,0,0],[lx,ly,0],[0,ly,0],[0,0,lz],[lx,0,lz],[lx,ly,lz],[0,ly,lz]];
@@ -144,6 +164,7 @@ function tunel(d) {
     ...cono(led, nTx, PHI, 2.2, C.ambar, "Luz del LED"),
     ...cono(d.rx, nRx, FOV, 0.9, C.cian, "Campo de visión del casco"),
     ...d.leds.map((t, i) => linea(t, d.rx, d.los_leds[i] ? C.verde : C.rosa, 6, d.los_leds[i] ? "solid" : "dash", d.los_leds[i] ? "Línea de vista" : "Sin línea de vista")),
+    ...rebotes3d(d, ref),
     ...d.leds.map(t => linea(t, V.mas(t, d.n_tx), C.ambar, 5, "solid", "Eje del LED: hacia dónde apunta")),
     ...d.pds.filter((_, i) => i !== d.pd_elegido).map(n => linea(d.rx, V.mas(d.rx, n, 0.7), "rgba(111,224,255,.35)", 3, "solid", "Otro fotodiodo")),
     linea(d.rx, V.mas(d.rx, d.n_rx), C.cian, 5, "solid", d.pds.length > 1 ? "Fotodiodo elegido" : "Eje del casco: hacia dónde mira"),
