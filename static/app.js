@@ -118,14 +118,14 @@ function rebotes3d(d, ref) {
   lista.forEach(r => {
     const nombre = `Rebote en la pared (aporta ${Math.round(100 * r.parte)} % del rebote total)`;
     trazas.push({type: "scatter3d", mode: "lines", x: [led[0], r.p[0], d.rx[0]], y: [led[1], r.p[1], d.rx[1]], z: [led[2], r.p[2], d.rx[2]],
-      line: {color: C.lila, width: 2 + Math.min(4, 14 * r.parte)}, name: nombre, hoverinfo: "name"});
+      line: {color: rgba(C.lila, 0.6), width: 1.5 + Math.min(2.5, 10 * r.parte)}, name: nombre, hoverinfo: "name"});
     const u1 = V.uni(V.res(r.p, led)), u2 = V.uni(V.res(d.rx, r.p));
     flecha(r.p, u1); flecha(V.mas(d.rx, u2, -0.45), u2);   // la segunda punta queda antes del casco para que no se amontonen
   });
   if (lista.length) {
     trazas.push({type: "scatter3d", mode: "markers", x: lista.map(r => r.p[0]), y: lista.map(r => r.p[1]), z: lista.map(r => r.p[2]),
-      marker: {size: 4, color: C.lila}, hoverinfo: "skip"});
-    trazas.push({type: "cone", ...puntas, anchor: "tip", sizemode: "absolute", sizeref: 0.28, colorscale: [[0, C.lila], [1, C.lila]],
+      marker: {size: 3, color: rgba(C.lila, 0.8)}, hoverinfo: "skip"});
+    trazas.push({type: "cone", ...puntas, anchor: "tip", sizemode: "absolute", sizeref: 0.2, colorscale: [[0, C.lila], [1, C.lila]], opacity: 0.75,
       showscale: false, hoverinfo: "skip", lighting: {ambient: 1, diffuse: 0}});
   }
   return trazas;
