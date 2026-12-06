@@ -38,15 +38,15 @@ const eje = (t, extra = {}) => ({title: {text: t, font: {size: 11, color: C.suav
 
 function tarjetas(d) {
   const sinLos = !d.los;
-  const [blanco, azul, ecualizado] = d.enlace_mbps.map(v => v === null ? "—" : fmt(v, 0));
+  const [blanco, azul, ecualizado] = d.enlace_mbps.map(v => v === null ? "—" : fmt(v, 2));
   const items = [
-    ["Potencia recibida", fmt(d.potencia_dbm), "dBm", d.pds.length > 1 ? `el mejor de 5 fotodiodos, Pt = ${fmtPt(d.pt_w)} W` : `R por Pt por H, con Pt = ${fmtPt(d.pt_w)} W`, sinLos ? "alerta" : ""],
-    ["Retardo RMS", fmt(d.retardo_ns, 2), "ns", "resolución de 0,25 ns", ""],
-    ["Velocidad máxima del canal", d.velocidad_mbps === null ? "—" : fmt(d.velocidad_mbps, 0), "Mb/s", "1 dividido en 10 veces el retardo", "bien"],
+    ["Potencia recibida", fmt(d.potencia_dbm, 2), "dBm", d.pds.length > 1 ? `el mejor de 5 fotodiodos, Pt = ${fmtPt(d.pt_w)} W` : `R por Pt por H, con Pt = ${fmtPt(d.pt_w)} W`, sinLos ? "alerta" : ""],
+    ["Retardo RMS", fmt(d.retardo_ns, 3), "ns", "resolución de 0,25 ns", ""],
+    ["Velocidad máxima del canal", d.velocidad_mbps === null ? "—" : fmt(d.velocidad_mbps, 1), "Mb/s", "1 dividido en 10 veces el retardo", "bien"],
     ["Con el LED real", blanco, "Mb/s", `canal y LED juntos, con LED blanco; con filtro azul ${azul} y con ecualizador ${ecualizado} (el filtro quita ${fmt(-d.filtro_db, 0)} dB)`, "alerta"],
     ["Línea de vista", d.los ? "Sí" : "No", "", d.los ? (d.leds.length > 1 ? `con ${d.los_leds.filter(Boolean).length} de ${d.leds.length} luminarias` : "el LED cae en el campo del casco") : "casco girado: sin línea de vista", sinLos ? "alerta" : "bien"],
-    ["Distancia LED a casco", fmt(d.distancia, 2), "m", d.leds.length > 1 ? "a la luminaria más cercana que se ve" : "", ""],
-    ["Radio 2,45 GHz", fmt(d.rf_dbm), "dBm", `medida en una mina, 20 dBm; retardo del canal ${fmt(d.rf_retardo_ns, 1)} ns, sin contar los equipos`, ""],
+    ["Distancia LED a casco", fmt(d.distancia, 3), "m", d.leds.length > 1 ? "a la luminaria más cercana que se ve" : "", ""],
+    ["Radio 2,45 GHz", fmt(d.rf_dbm, 2), "dBm", `medida en una mina, 20 dBm; retardo del canal ${fmt(d.rf_retardo_ns, 2)} ns, sin contar los equipos`, ""],
   ];
   $("tarjetas").innerHTML = items.map(([t, v, u, n, c]) =>
     `<div class="tarjeta ${c}"><div class="t">${t}</div><div class="v">${v}<small>${u}</small></div><div class="n">${n}</div></div>`).join("");
