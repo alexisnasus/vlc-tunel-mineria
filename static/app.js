@@ -39,11 +39,13 @@ const eje = (t, extra = {}) => ({title: {text: t, font: {size: 11, color: C.suav
 function tarjetas(d) {
   const sinLos = !d.los;
   const [blanco, azul, ecualizado] = d.enlace_mbps.map(v => v === null ? "—" : fmt(v, 2));
+  const frenado = d.velocidad_mbps === null ? "No llega señal, así que no hay velocidad."
+    : `Aunque el canal admite ${fmt(d.velocidad_mbps, 1)} Mb/s, el LED blanco es lento y lo frena a ${blanco}. Con filtro azul: ${azul}. Con filtro azul y ecualizador: ${ecualizado} (el filtro quita ${fmt(-d.filtro_db, 0)} dB de potencia)`;
   const items = [
     ["Potencia recibida", fmt(d.potencia_dbm, 2), "dBm", d.pds.length > 1 ? `el mejor de 5 fotodiodos, Pt = ${fmtPt(d.pt_w)} W` : `R por Pt por H, con Pt = ${fmtPt(d.pt_w)} W`, sinLos ? "alerta" : ""],
     ["Retardo RMS", fmt(d.retardo_ns, 3), "ns", "resolución de 0,25 ns", ""],
     ["Velocidad máxima del canal", d.velocidad_mbps === null ? "—" : fmt(d.velocidad_mbps, 1), "Mb/s", "1 dividido en 10 veces el retardo", "bien"],
-    ["Con el LED real", blanco, "Mb/s", `canal y LED juntos, con LED blanco; con filtro azul ${azul} y con ecualizador ${ecualizado} (el filtro quita ${fmt(-d.filtro_db, 0)} dB)`, "alerta"],
+    ["Con el LED real", blanco, "Mb/s", frenado, "alerta"],
     ["Línea de vista", d.los ? "Sí" : "No", "", d.los ? (d.leds.length > 1 ? `con ${d.los_leds.filter(Boolean).length} de ${d.leds.length} luminarias` : "el LED cae en el campo del casco") : "casco girado: sin línea de vista", sinLos ? "alerta" : "bien"],
     ["Distancia LED a casco", fmt(d.distancia, 3), "m", d.leds.length > 1 ? "a la luminaria más cercana que se ve" : "", ""],
     ["Radio 2,45 GHz", fmt(d.rf_dbm, 2), "dBm", `medida en una mina, 20 dBm; retardo del canal ${fmt(d.rf_retardo_ns, 2)} ns, sin contar los equipos`, ""],
@@ -53,8 +55,8 @@ function tarjetas(d) {
 }
 
 function titular(d) {
-  const t = $("titular"), p = `<span class="num">${fmt(d.potencia_dbm)} dBm</span>`;
-  const v = d.velocidad_mbps === null ? "" : ` y el canal admite hasta <span class="num">${fmt(d.velocidad_mbps, 0)} Mb/s</span>`;
+  const t = $("titular"), p = `<span class="num">${fmt(d.potencia_dbm, 2)} dBm</span>`;
+  const v = d.velocidad_mbps === null ? "" : ` y el canal admite hasta <span class="num">${fmt(d.velocidad_mbps, 1)} Mb/s</span>`;
   const html = d.los ? `El casco recibe ${p}${v}.` : `Sin línea de vista: al casco solo llegan ${p}${v}.`;
   if (t.innerHTML === html) return;
   t.innerHTML = html; t.className = "titular " + (d.los ? "con" : "sin");
