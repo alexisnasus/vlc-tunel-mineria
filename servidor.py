@@ -6,6 +6,7 @@ Solo necesita numpy. Endpoints:
     POST /api/canal   potencia, retardo, respuesta al impulso, componentes y geometría
     POST /api/mapa    mapa de potencia del plano a la altura del receptor
 """
+import itertools
 import json
 import mimetypes
 import os
@@ -21,6 +22,8 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(AQUI, "static")
 PUERTO = 8050
 BLOQUEO = threading.Lock()   # el modelo guarda parámetros globales: un cálculo a la vez
+_PETICIONES = itertools.count(1)
+ULTIMA = [0]                  # número de la última petición recibida: si llega otra, el mapa que está calculando ya no sirve
 T_RESP = np.arange(0, 600e-9, m.DT)   # ventana de la respuesta del LED, como en simular.py
 
 
@@ -143,7 +146,7 @@ def api_canal(p):
     }
 
 
-def api_mapa(p):
+def api_mapa(p, vigente=lambda: True):
     realista, semilla, cen, nor, n_tx, n_rx, sombra = prepara(p)
     normales, luminarias = soluciones(p, realista, n_rx)
     pesado = len(normales) > 1 or len(luminarias) > 1       # con soluciones se usa una grilla más gruesa
@@ -152,6 +155,8 @@ def api_mapa(p):
     z = float(p["rx_z"])
     Z = np.zeros((len(ys), len(xs)))
     for i, x in enumerate(xs):
+        if not vigente():
+            return None          # llegó otra petición: se corta para que las tarjetas no esperen al mapa
         for j, y in enumerate(ys):
             _, comp, _, _ = m.sistema(np.array([x, y, z]), n_tx, normales, cen, nor,
                                       lambda: np.random.default_rng(semilla + 1000),
@@ -193,8 +198,15 @@ class Manejador(BaseHTTPRequestHandler):
         try:
             n = int(self.headers.get("Content-Length", 0))
             p = json.loads(self.rfile.read(n))
+            ticket = next(_PETICIONES)
+            ULTIMA[0] = ticket
             with BLOQUEO:
-                salida = fn(p)
+                if ULTIMA[0] != ticket:
+                    salida = {"cancelado": True}      # mientras esperaba llegó otra petición
+                elif fn is api_mapa:
+                    salida = fn(p, lambda: ULTIMA[0] == ticket) or {"cancelado": True}
+                else:
+                    salida = fn(p)
             self.enviar(200, json.dumps(salida).encode(), "application/json")
         except Exception as e:  # noqa: BLE001
             self.enviar(400, json.dumps({"error": str(e)}).encode(), "application/json")
