@@ -61,33 +61,105 @@ function titular(d) {
   void t.offsetWidth; t.classList.add("cambia");
 }
 
+// ---- Vista 3D: túnel con paredes como superficies, conos de luz y de visión, y los ángulos marcados ----
+const V = {
+  res: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+  esc: (a, k) => [a[0] * k, a[1] * k, a[2] * k],
+  dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  cruz: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+  norm: a => Math.hypot(a[0], a[1], a[2]),
+  uni: a => { const n = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / n, a[1] / n, a[2] / n]; },
+  mas: (a, b, k = 1) => [a[0] + k * b[0], a[1] + k * b[1], a[2] + k * b[2]],
+};
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+const grados = r => r * 180 / Math.PI;
+
+// Cono con vértice en `apice`, abierto `semi` grados a cada lado de `eje`; `largo` es la generatriz (distancia del vértice al borde).
+function cono(apice, eje, semi, largo, color, nombre) {
+  const a = semi * Math.PI / 180, N = 48;
+  const ref = Math.abs(eje[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+  const u = V.uni(V.cruz(eje, ref)), v = V.cruz(eje, u), anillo = [];
+  for (let k = 0; k <= N; k++) {
+    const t = 2 * Math.PI * k / N, c = Math.cos(t), s = Math.sin(t);
+    anillo.push([0, 1, 2].map(i => apice[i] + largo * (Math.cos(a) * eje[i] + Math.sin(a) * (c * u[i] + s * v[i]))));
+  }
+  const vert = [apice, ...anillo], I = [], J = [], K = [];
+  for (let k = 0; k < N; k++) { I.push(0); J.push(k + 1); K.push(k + 2); }
+  return [
+    {type: "mesh3d", x: vert.map(p => p[0]), y: vert.map(p => p[1]), z: vert.map(p => p[2]), i: I, j: J, k: K,
+      color, opacity: 0.12, flatshading: true, lighting: {ambient: 1, diffuse: 0, specular: 0}, hoverinfo: "skip", showscale: false, name: nombre},
+    {type: "scatter3d", mode: "lines", x: anillo.map(p => p[0]), y: anillo.map(p => p[1]), z: anillo.map(p => p[2]),
+      line: {color: rgba(color, 0.55), width: 2}, hoverinfo: "skip"},
+  ];
+}
+
+// Arco de radio `r` alrededor de `c`, entre las direcciones unitarias `a` y `b`, con su rótulo.
+function arco(c, a, b, r, color, texto) {
+  const th = Math.acos(Math.max(-1, Math.min(1, V.dot(a, b))));
+  if (th < 0.02 || th > 3.1) return [];
+  const N = 24, pts = [];
+  for (let k = 0; k <= N; k++) {
+    const s = k / N, w1 = Math.sin((1 - s) * th) / Math.sin(th), w2 = Math.sin(s * th) / Math.sin(th);
+    pts.push([0, 1, 2].map(i => c[i] + r * (w1 * a[i] + w2 * b[i])));
+  }
+  const m = V.mas(c, V.uni(V.mas(a, b)), r + 0.3);
+  return [
+    {type: "scatter3d", mode: "lines", x: pts.map(p => p[0]), y: pts.map(p => p[1]), z: pts.map(p => p[2]),
+      line: {color, width: 5}, hoverinfo: "skip"},
+    {type: "scatter3d", mode: "text", x: [m[0]], y: [m[1]], z: [m[2]], text: [texto], textfont: {color, size: 18},
+      textposition: "middle center", hoverinfo: "skip"},
+  ];
+}
+
 function tunel(d) {
-  const [lx, ly, lz] = d.dim, aristas = [];
+  const [lx, ly, lz] = d.dim, FOV = d.fov_deg ?? 70, PHI = d.led_semiangulo_deg ?? 60;
   const cub = [[0,0,0],[lx,0,0],[lx,ly,0],[0,ly,0],[0,0,lz],[lx,0,lz],[lx,ly,lz],[0,ly,lz]];
   const par = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
   const ex = [], ey = [], ez = [];
   par.forEach(([a, b]) => { ex.push(cub[a][0], cub[b][0], null); ey.push(cub[a][1], cub[b][1], null); ez.push(cub[a][2], cub[b][2], null); });
   const linea = (a, b, color, w, dash, name) => ({type: "scatter3d", mode: "lines", x: [a[0], b[0]], y: [a[1], b[1]], z: [a[2], b[2]],
     line: {color, width: w, dash}, name, hoverinfo: "name"});
-  const sum = (p, n) => [p[0] + n[0], p[1] + n[1], p[2] + n[2]];
+  const pared = y => ({type: "mesh3d", x: [0, lx, lx, 0], y: [y, y, y, y], z: [0, 0, lz, lz], i: [0, 0], j: [1, 2], k: [2, 3],
+    color: C.azul, opacity: 0.1, flatshading: true, lighting: {ambient: 1, diffuse: 0, specular: 0}, hoverinfo: "skip", showscale: false});
+  const piso = {type: "mesh3d", x: [0, lx, lx, 0], y: [0, 0, ly, ly], z: [0, 0, 0, 0], i: [0, 0], j: [1, 2], k: [2, 3],
+    color: "#ffffff", opacity: 0.04, hoverinfo: "skip", showscale: false};
+
+  // LED de referencia: el más cercano que se ve (o el más cercano si ninguno se ve), igual que la tarjeta de distancia
+  const dist = d.leds.map(t => V.norm(V.res(d.rx, t)));
+  const vistos = d.leds.map((_, i) => i).filter(i => d.los_leds[i]);
+  const cand = vistos.length ? vistos : d.leds.map((_, i) => i);
+  const ref = cand.reduce((a, b) => dist[b] < dist[a] ? b : a);
+  const led = d.leds[ref], nTx = V.uni(d.n_tx), nRx = V.uni(d.n_rx);
+  const haciaLed = V.uni(V.res(led, d.rx)), haciaCasco = V.uni(V.res(d.rx, led));
+  const psi = grados(Math.acos(Math.max(-1, Math.min(1, V.dot(nRx, haciaLed)))));
+  const phi = grados(Math.acos(Math.max(-1, Math.min(1, V.dot(nTx, haciaCasco)))));
+  const veLed = d.los_leds[ref];
+
+  $("angulos").innerHTML =
+    `<span class="ang ${psi <= FOV ? "ok" : "mal"}"><b>ψ</b> llega al casco con ${Math.round(psi)}°${psi > FOV ? ` (pasa los ${FOV}°: no lo ve)` : ` (dentro de los ${FOV}°)`}</span>` +
+    `<span class="ang luz"><b>φ</b> sale del LED a ${Math.round(phi)}° de su eje</span>`;
   const datos = [
+    piso, pared(0), pared(ly),
     {type: "scatter3d", mode: "lines", x: ex, y: ey, z: ez, line: {color: "rgba(255,255,255,.28)", width: 2}, hoverinfo: "skip", showlegend: false},
-    {type: "scatter3d", mode: "markers", x: d.pared.map(p => p[0]), y: d.pared.map(p => p[1]), z: d.pared.map(p => p[2]),
-      marker: {size: 1.6, color: "rgba(143,166,255,.35)"}, hoverinfo: "skip", name: "Pared"},
+    ...cono(led, nTx, PHI, 2.2, C.ambar, "Luz del LED"),
+    ...cono(d.rx, nRx, FOV, 0.9, C.cian, "Campo de visión del casco"),
     ...d.leds.map((t, i) => linea(t, d.rx, d.los_leds[i] ? C.verde : C.rosa, 6, d.los_leds[i] ? "solid" : "dash", d.los_leds[i] ? "Línea de vista" : "Sin línea de vista")),
-    ...d.leds.map(t => linea(t, sum(t, d.n_tx), C.ambar, 5, "solid", "Eje del LED")),
-    ...d.pds.filter((_, i) => i !== d.pd_elegido).map(n => linea(d.rx, sum(d.rx, n.map(v => 0.7 * v)), "rgba(111,224,255,.35)", 3, "solid", "Otro fotodiodo")),
-    linea(d.rx, sum(d.rx, d.n_rx), C.cian, 5, "solid", d.pds.length > 1 ? "Fotodiodo elegido" : "Eje del casco"),
+    ...d.leds.map(t => linea(t, V.mas(t, d.n_tx), C.ambar, 5, "solid", "Eje del LED: hacia dónde apunta")),
+    ...d.pds.filter((_, i) => i !== d.pd_elegido).map(n => linea(d.rx, V.mas(d.rx, n, 0.7), "rgba(111,224,255,.35)", 3, "solid", "Otro fotodiodo")),
+    linea(d.rx, V.mas(d.rx, d.n_rx), C.cian, 5, "solid", d.pds.length > 1 ? "Fotodiodo elegido" : "Eje del casco: hacia dónde mira"),
+    ...arco(d.rx, nRx, haciaLed, 0.6, psi <= FOV ? C.verde : C.rosa, "ψ"),
+    ...arco(led, nTx, haciaCasco, 0.6, C.ambar, "φ"),
     {type: "scatter3d", mode: "markers+text", x: d.leds.map(t => t[0]), y: d.leds.map(t => t[1]), z: d.leds.map(t => t[2]), text: d.leds.map(() => "LED"), textposition: "top center",
-      marker: {size: 7, color: C.ambar}, textfont: {color: C.ambar}, name: "Emisor", hoverinfo: "name"},
+      marker: {size: 7, color: C.ambar}, textfont: {color: C.ambar, size: 13}, name: "Emisor", hoverinfo: "name"},
     {type: "scatter3d", mode: "markers+text", x: [d.rx[0]], y: [d.rx[1]], z: [d.rx[2]], text: ["Casco"], textposition: "top center",
-      marker: {size: 7, color: C.cian}, textfont: {color: C.cian}, name: "Receptor", hoverinfo: "name"},
+      marker: {size: 7, color: C.cian}, textfont: {color: C.cian, size: 13}, name: "Receptor", hoverinfo: "name"},
   ];
-  const ax = t => ({title: {text: t, font: {size: 10, color: C.suave}}, gridcolor: C.linea, zerolinecolor: C.linea,
+  const ax = (t, rango) => ({title: {text: t, font: {size: 10, color: C.suave}}, gridcolor: C.linea, zerolinecolor: C.linea, range: rango,
     backgroundcolor: "rgba(0,0,0,0)", showbackground: false, tickfont: {size: 9, color: C.suave}});
-  const camara = $("g_tunel").layout ? $("g_tunel").layout.scene.camera : {eye: {x: 0.75, y: -0.95, z: 0.45}, center: {x: 0, y: 0, z: -0.05}};
+  const camara = $("g_tunel").layout ? $("g_tunel").layout.scene.camera : {eye: {x: 0.95, y: -1.2, z: 0.55}, center: {x: 0, y: 0, z: -0.05}};
   Plotly.react("g_tunel", datos, {...base, margin: {l: 0, r: 0, t: 0, b: 0}, showlegend: false, autosize: true,
-    scene: {aspectmode: "data", xaxis: ax("X (m)"), yaxis: ax("Y (m)"), zaxis: ax("Z (m)"), camera: camara, bgcolor: C.fondo}}, CONF);
+    scene: {aspectmode: "manual", aspectratio: {x: lx / lz, y: ly / lz, z: 1},
+      xaxis: ax("X (m)", [0, lx]), yaxis: ax("Y (m)", [0, ly]), zaxis: ax("Z (m)", [0, lz]), camera: camara, bgcolor: C.fondo}}, CONF);
 }
 
 function cir(d) {

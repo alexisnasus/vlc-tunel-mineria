@@ -67,6 +67,13 @@ input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgba(
 .rotulo{font-size:12.5px;color:var(--suave);margin-bottom:6px}
 #g_tunel{height:520px;width:100%} #g_cir,#g_comp{height:250px} #g_mapa{height:330px}
 @media(max-width:1000px){.grid{grid-template-columns:1fr}.panel.grande{grid-row:auto}}
+.angulos{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
+.ang{font:500 12px var(--mono);padding:5px 10px;border-radius:999px;border:1px solid var(--borde);background:rgba(255,255,255,.04)}
+.ang b{font-weight:600;margin-right:4px;font-size:14px}.ang.ok{color:var(--verde)}.ang.mal{color:var(--rosa);border-color:rgba(255,134,176,.45)}.ang.luz{color:var(--ambar)}
+.leyenda{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;margin-top:10px;padding-top:10px;border-top:1px solid var(--borde);font-size:11.5px;color:var(--suave);line-height:1.35}
+.leyenda span{display:flex;gap:8px;align-items:flex-start}.leyenda .ancha{grid-column:1/-1;display:block}.leyenda b{color:var(--texto);font-weight:500}
+.leyenda i{flex:none;margin-top:4px}.leyenda .lin{width:18px;height:3px;border-radius:2px}.leyenda .cono{width:14px;height:11px;border-radius:3px;border:1px solid rgba(255,255,255,.25)}
+@media(max-width:700px){.leyenda{grid-template-columns:1fr}}
 
 .titular{font-family:"Instrument Serif",Georgia,serif;font-weight:400;font-size:clamp(28px,3.6vw,46px);line-height:1.08;letter-spacing:-.01em;
   margin:2px 0 18px;max-width:30ch;transition:color .35s}

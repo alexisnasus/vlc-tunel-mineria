@@ -108,6 +108,8 @@ def api_canal(p):
         "pds": [np.asarray(n).tolist() for n in normales], "pd_elegido": j,
         "pared": cen[::7].tolist(),
         "dim": [m.LX, m.LY, m.LZ],
+        "fov_deg": float(np.degrees(m.FOV)),
+        "led_semiangulo_deg": float(np.degrees(m.PHI_MEDIA)),
     }
 
 
