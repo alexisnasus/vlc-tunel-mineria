@@ -112,21 +112,27 @@ function arco(c, a, b, r, color, texto) {
 }
 
 // Flechas de los rebotes en la pared: LED -> trozo de pared -> casco, con el grosor según cuánto aporta cada uno.
+// Las puntas son cuatro rayitas finas (no un cono sólido) para que se noten poco.
 function rebotes3d(d, ref) {
-  const lista = (d.rebotes && d.rebotes[ref]) || [], led = d.leds[ref], trazas = [], puntas = {x: [], y: [], z: [], u: [], v: [], w: []};
-  const flecha = (p, u) => { puntas.x.push(p[0]); puntas.y.push(p[1]); puntas.z.push(p[2]); puntas.u.push(u[0]); puntas.v.push(u[1]); puntas.w.push(u[2]); };
+  const lista = (d.rebotes && d.rebotes[ref]) || [], led = d.leds[ref], trazas = [], barbas = {x: [], y: [], z: []};
+  const punta = (p, u) => {
+    const r = Math.abs(u[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], a = V.uni(V.cruz(u, r)), b = V.cruz(u, a), L = 0.13, A = 0.045;
+    [[a, 1], [a, -1], [b, 1], [b, -1]].forEach(([w, s]) => {
+      const q = [0, 1, 2].map(i => p[i] - L * u[i] + s * A * w[i]);
+      barbas.x.push(p[0], q[0], null); barbas.y.push(p[1], q[1], null); barbas.z.push(p[2], q[2], null);
+    });
+  };
   lista.forEach(r => {
     const nombre = `Rebote en la pared (aporta ${Math.round(100 * r.parte)} % del rebote total)`;
     trazas.push({type: "scatter3d", mode: "lines", x: [led[0], r.p[0], d.rx[0]], y: [led[1], r.p[1], d.rx[1]], z: [led[2], r.p[2], d.rx[2]],
       line: {color: rgba(C.lila, 0.6), width: 1.5 + Math.min(2.5, 10 * r.parte)}, name: nombre, hoverinfo: "name"});
     const u1 = V.uni(V.res(r.p, led)), u2 = V.uni(V.res(d.rx, r.p));
-    flecha(r.p, u1); flecha(V.mas(d.rx, u2, -0.45), u2);   // la segunda punta queda antes del casco para que no se amontonen
+    punta(r.p, u1); punta(V.mas(d.rx, u2, -0.45), u2);   // la segunda punta queda antes del casco para que no se amontonen
   });
   if (lista.length) {
     trazas.push({type: "scatter3d", mode: "markers", x: lista.map(r => r.p[0]), y: lista.map(r => r.p[1]), z: lista.map(r => r.p[2]),
       marker: {size: 3, color: rgba(C.lila, 0.8)}, hoverinfo: "skip"});
-    trazas.push({type: "cone", ...puntas, anchor: "tip", sizemode: "absolute", sizeref: 0.2, colorscale: [[0, C.lila], [1, C.lila]], opacity: 0.75,
-      showscale: false, hoverinfo: "skip", lighting: {ambient: 1, diffuse: 0}});
+    trazas.push({type: "scatter3d", mode: "lines", ...barbas, line: {color: rgba(C.lila, 0.8), width: 1.5}, hoverinfo: "skip"});
   }
   return trazas;
 }
