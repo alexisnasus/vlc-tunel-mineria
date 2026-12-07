@@ -41,7 +41,12 @@
     <section>
       <h3>Túnel <span>condiciones</span></h3>
       <label class="check"><input type="checkbox" id="ideal"><i></i>Escenario ideal<small>paredes planas, todo vertical, sin sombra ni polvo</small></label>
+      <label class="check"><input type="checkbox" id="obs_on"><i></i>Camión en el túnel<small>extra propio: un vehículo opaco de 2,5 por 1,5 m que tapa el rayo directo y los rebotes que lo cruzan</small></label>
+      <label>Camión: posición X <output id="o_obs_x"></output><input type="range" id="obs_x" min="1.25" max="4.75" step="0.25" value="1.5"></label>
+      <label>Camión: posición Y <output id="o_obs_y"></output><input type="range" id="obs_y" min="0.75" max="2.25" step="0.25" value="1.5"></label>
+      <label>Camión: alto <output id="o_obs_alto"></output><input type="range" id="obs_alto" min="1" max="4.5" step="0.5" value="3"></label>
       <label>Nivel de polvo <output id="o_polvo"></output><input type="range" id="polvo" min="0" max="1" step="0.05" value="0.1"><small class="nota">Cuánta luz devuelve el polvo (de 0 a 1). Solo suma un poco de luz dispersada: no apaga el rayo directo.</small></label>
+      <label>Atenuación por polvo <output id="o_aten_polvo"></output><input type="range" id="aten_polvo" min="0" max="1" step="0.05" value="0"><small class="nota">Extra propio, no está en el artículo: el aire con polvo apaga la luz por cada metro que recorre (con 1, 1,3 dB por metro). Parte en 0.</small></label>
       <label>Exposición a maquinaria <output id="o_t_sombra"></output><input type="range" id="t_sombra" min="0" max="10" step="0.5" value="1"></label>
       <label>Altura de la maquinaria <output id="o_alto_maq"></output><input type="range" id="alto_maq" min="1" max="4.5" step="0.5" value="2"></label>
       <label>Temperatura del LED <output id="o_temp"></output><input type="range" id="temp" min="25" max="85" step="5" value="25"></label>
@@ -62,6 +67,7 @@
           <span><i class="cono" style="background:rgba(111,224,255,.35)"></i>Campo de visión del casco (70°): fuera del cono no ve nada</span>
           <span><i class="cono" style="background:rgba(143,166,255,.35)"></i>Paredes que reflejan la luz</span>
           <span><i class="lin" style="background:var(--lila)"></i>Rebotes: los 4 trozos de pared que más luz le mandan al casco (LED, pared, casco); más grueso es más aporte. Son una muestra: el rebote total suma cientos de trozos</span>
+          <span><i class="cono" style="background:rgba(201,201,211,.55)"></i>Camión (extra propio, solo si lo activas): tapa todo rayo que lo cruce</span>
           <span class="ancha"><b>ψ</b> es el ángulo con que llega la luz al casco (si pasa de 70° no hay línea de vista) y <b>φ</b> el ángulo con que sale del LED. Con las soluciones activadas se dibuja el LED más cercano que se ve y el fotodiodo elegido.</span>
         </div></div>
       <div class="panel"><div class="rotulo">Respuesta al impulso</div><div id="g_cir"></div></div>

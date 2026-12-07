@@ -24,6 +24,8 @@ PUERTO = 8050
 BLOQUEO = threading.Lock()   # el modelo guarda parámetros globales: un cálculo a la vez
 _PETICIONES = itertools.count(1)
 ULTIMA = [0]                  # número de la última petición recibida: si llega otra, el mapa que está calculando ya no sirve
+OBS_LARGO, OBS_ANCHO = 2.5, 1.5        # vehículo de la demo (extra propio): largo a lo largo del túnel y ancho, en m
+ATEN_MAX_DB_M = 1.3                    # atenuación por polvo con el control al máximo (extra propio, supuesto)
 T_RESP = np.arange(0, 600e-9, m.DT)   # ventana de la respuesta del LED, como en simular.py
 
 
@@ -38,6 +40,12 @@ def prepara(p):
     m.T_SOMBRA_MIN = max(float(p["t_sombra"]), 1e-9)
     m.ALTO_MAX_OBST = float(p["alto_maq"])
     realista = not ideal
+    m.ATEN_DB_M = ATEN_MAX_DB_M * float(p.get("aten_polvo", 0)) if realista else 0.0
+    if realista and p.get("obs_on"):
+        ox, oy, oa = float(p["obs_x"]), float(p["obs_y"]), float(p["obs_alto"])
+        m.OBSTACULO = (ox - OBS_LARGO / 2, ox + OBS_LARGO / 2, oy - OBS_ANCHO / 2, oy + OBS_ANCHO / 2, oa)
+    else:
+        m.OBSTACULO = None
     semilla = int(p["semilla"])
     cen, nor = paredes_cache(semilla, realista)
     if ideal:
@@ -105,6 +113,9 @@ def rebotes(led, rx, n_tx, n_rx, cen, nor, sombra, k=4, separacion=1.2):
              * c_phi_iw[ok] ** m.M * c_th_iw[ok] * c_phi_wj[ok] * c_th_wj[ok] * m.G_CONC)
     if sombra:
         h[ok] *= m.prob_libre(led, cen[ok]) * m.prob_libre(cen[ok], rx)
+    if m.OBSTACULO is not None:
+        h[ok] *= ~(m.bloqueado(led, cen[ok]) | m.bloqueado(cen[ok], rx))
+    h[ok] *= m.aten(d1[ok] + d2[ok])
     total = h.sum()
     if total <= 0:
         return []
@@ -150,6 +161,9 @@ def api_canal(p):
         "pared": cen[::7].tolist(),
         "dim": [m.LX, m.LY, m.LZ],
         "rebotes": [rebotes(t, rx, n_tx, normales[j], cen, nor, sombra) for t in luminarias],
+        "obstaculo": None if m.OBSTACULO is None else [float(v) for v in m.OBSTACULO],
+        "tapa": [bool(m.bloqueado(t, rx)[0]) for t in luminarias],
+        "aten_db_m": float(m.ATEN_DB_M),
         "fov_deg": float(np.degrees(m.FOV)),
         "led_semiangulo_deg": float(np.degrees(m.PHI_MEDIA)),
     }
@@ -171,7 +185,8 @@ def api_mapa(p, vigente=lambda: True):
                                       lambda: np.random.default_rng(semilla + 1000),
                                       luminarias=luminarias, sombra=sombra, polvo=realista)
             Z[j, i] = m.potencia_dbm(sum(comp.values()) * escala_potencia(p, luminarias), calentamiento(p))
-    return {"x": xs.tolist(), "y": ys.tolist(), "z": Z.tolist(), "leds": [t.tolist() for t in luminarias]}
+    z = [[None if v <= -200 else float(v) for v in fila] for fila in Z]      # sin luz: hueco en el mapa, no -270 dBm
+    return {"x": xs.tolist(), "y": ys.tolist(), "z": z, "leds": [t.tolist() for t in luminarias]}
 
 
 RUTAS = {"/api/canal": api_canal, "/api/mapa": api_mapa}

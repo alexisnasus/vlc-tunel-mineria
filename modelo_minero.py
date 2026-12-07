@@ -161,6 +161,35 @@ def fase_total(mu, kr, km):
     return (kr * p_ray + km * p_mie) / ks
 
 
+# --- Extras propios de la demostración (no están en el artículo). Con los valores por defecto no cambian nada. ---
+ATEN_DB_M = 0.0     # el aire con polvo apaga la luz: dB perdidos por metro de recorrido (0 = como el artículo)
+OBSTACULO = None    # un vehículo opaco, como caja desde el piso: (x0, x1, y0, y1, alto) en m; None = sin vehículo
+
+
+def aten(dist):
+    """Factor (lineal) por el que el polvo apaga un recorrido de `dist` m (Beer-Lambert expresado en dB por metro)."""
+    return 10.0 ** (-ATEN_DB_M * np.asarray(dist, float) / 10.0) if ATEN_DB_M else 1.0
+
+
+def bloqueado(a, b):
+    """Para cada segmento a->b (formas (3,) o (K,3)): True si cruza la caja OBSTACULO (método de las losas)."""
+    a, b = np.broadcast_arrays(np.atleast_2d(np.asarray(a, float)), np.atleast_2d(np.asarray(b, float)))
+    if OBSTACULO is None:
+        return np.zeros(len(a), bool)
+    x0, x1, y0, y1, alto = OBSTACULO
+    lo, hi = np.array([x0, y0, 0.0]), np.array([x1, y1, alto])
+    paso = b - a
+    t0, t1, vivo = np.zeros(len(a)), np.ones(len(a)), np.ones(len(a), bool)
+    for k in range(3):
+        par = np.abs(paso[:, k]) < 1e-12
+        with np.errstate(divide="ignore", invalid="ignore"):
+            ta, tb = (lo[k] - a[:, k]) / paso[:, k], (hi[k] - a[:, k]) / paso[:, k]
+        t0 = np.maximum(t0, np.where(par, -np.inf, np.minimum(ta, tb)))
+        t1 = np.minimum(t1, np.where(par, np.inf, np.maximum(ta, tb)))
+        vivo &= ~(par & ((a[:, k] < lo[k]) | (a[:, k] > hi[k])))
+    return vivo & (t0 <= t1)
+
+
 def canales(rx, n_tx, normales, cen, nor, rng, sombra=True, polvo=True, n_disp=N_DISP, tx=None):
     """Canal desde un LED en tx hasta un receptor en rx, para varias orientaciones del fotodiodo a la vez.
     Devuelve una lista con (CIR, ganancias DC por componente), una por cada normal."""
@@ -180,11 +209,13 @@ def canales(rx, n_tx, normales, cen, nor, rng, sombra=True, polvo=True, n_disp=N
     u = v / d
     cphi = float(u @ n_tx)
     libre = float(prob_libre(tx, rx)[0]) if sombra else 1.0
+    if OBSTACULO is not None and bloqueado(tx, rx)[0]:
+        libre = 0.0
     for j, n_rx in enumerate(normales):
         cpsi = float(-u @ n_rx)
         if cphi > 0 and 0 < cpsi and np.arccos(min(cpsi, 1.0)) <= FOV:
             h = (M + 1) * AP * cphi ** M * cpsi * G_CONC / (2 * np.pi * d ** 2)
-            agrega(j, np.array([h * libre]), np.array([d]), "los")
+            agrega(j, np.array([h * libre * aten(d)]), np.array([d]), "los")
 
     # Primer rebote en las paredes (ec. 14, con sombra ec. 21)
     v1 = cen - tx
@@ -201,11 +232,13 @@ def canales(rx, n_tx, normales, cen, nor, rng, sombra=True, polvo=True, n_disp=N
     p_pared = np.ones(len(cen))
     if sombra and alguno.any():                       # la sombra no depende de hacia dónde mira el fotodiodo
         p_pared[alguno] = prob_libre(tx, cen[alguno]) * prob_libre(cen[alguno], rx)
+    if OBSTACULO is not None and alguno.any():
+        p_pared[alguno] *= ~(bloqueado(tx, cen[alguno]) | bloqueado(cen[alguno], rx))
     for j, ok in enumerate(oks):
         h = np.zeros(len(cen))
         h[ok] = ((M + 1) * AP * AREA_ELEMENTO * RHO_PARED / (2 * np.pi * d1[ok] ** 2 * d2[ok] ** 2)
                  * c_phi_iw[ok] ** M * c_th_iw[ok] * c_phi_wj[ok] * c_th_wj[j][ok] * G_CONC)
-        h[ok] *= p_pared[ok]
+        h[ok] *= p_pared[ok] * aten((d1 + d2)[ok])
         agrega(j, h[ok], (d1 + d2)[ok], "nlos")
 
     # Dispersión por polvo (ec. 28)
@@ -228,6 +261,9 @@ def canales(rx, n_tx, normales, cen, nor, rng, sombra=True, polvo=True, n_disp=N
             ok = (c_phi > 0) & (c_th > np.cos(FOV))
             hs = np.where(ok, AP * (M + 1) * gn / (2 * np.pi * dtot ** 2) * np.clip(c_phi, 0, 1) ** M
                           * np.clip(c_th, 0, 1), 0.0)
+            hs = hs * aten(dtot)
+            if OBSTACULO is not None:
+                hs = np.where(bloqueado(tx, s) | bloqueado(s, rx), 0.0, hs)
             agrega(j, hs, dtot, "sca")
     return list(zip(cirs, comps))
 

@@ -4,7 +4,7 @@ const C = {fondo: "#08080c", linea: "rgba(255,255,255,.075)", texto: "#f4f4f6", 
 const FUENTE = {family: "Geist, system-ui, sans-serif", color: C.texto, size: 11};
 const CONF = {displayModeBar: false, responsive: true};
 const UNIDAD = {rx_x: " m", rx_y: " m", rx_z: " m", rx_inc: "°", rx_rot: "°", tx_inc: "°", tx_rot: "°",
-  polvo: "", t_sombra: " min", alto_maq: " m", temp: " °C", semilla: ""};
+  polvo: "", t_sombra: " min", alto_maq: " m", temp: " °C", semilla: "", aten_polvo: "", obs_x: " m", obs_y: " m", obs_alto: " m"};
 const IDS = Object.keys(UNIDAD);
 const POS = {1: [3, 1, 1.8], 2: [3, 1.5, 1.8], 3: [4, 2, 1.8], 4: [2.2, 2.5, 1.8], 5: [1, 2.5, 1.6]};
 
@@ -22,6 +22,7 @@ function lee() {
   p.tres_led = $("tres_led").checked;
   p.multi_pd = $("multi_pd").checked;
   p.diez_w = $("diez_w").checked && p.tres_led;
+  p.obs_on = $("obs_on").checked;
   return p;
 }
 async function pide(ruta, p) {
@@ -38,16 +39,16 @@ const eje = (t, extra = {}) => ({title: {text: t, font: {size: 11, color: C.suav
   zerolinecolor: C.linea, linecolor: C.linea, tickfont: {size: 10, color: C.suave}, ...extra});
 
 function tarjetas(d) {
-  const sinLos = !d.los;
+  const sinLos = !d.los, sinLuz = d.potencia_dbm <= -200, tapado = (d.tapa || []).some(Boolean);
   const [blanco, azul, ecualizado] = d.enlace_mbps.map(v => v === null ? "—" : fmt(v, 2));
   const frenado = d.velocidad_mbps === null ? "No llega señal, así que no hay velocidad."
     : `Aunque el canal admite ${fmt(d.velocidad_mbps, 1)} Mb/s, el LED blanco es lento y lo frena a ${blanco}. Con filtro azul: ${azul}. Con filtro azul y ecualizador: ${ecualizado} (el filtro quita ${fmt(-d.filtro_db, 0)} dB de potencia)`;
   const items = [
-    ["Potencia recibida", fmt(d.potencia_dbm, 2), "dBm", d.pds.length > 1 ? `el mejor de 5 fotodiodos, Pt = ${fmtPt(d.pt_w)} W` : `R por Pt por H, con Pt = ${fmtPt(d.pt_w)} W`, sinLos ? "alerta" : ""],
+    ["Potencia recibida", sinLuz ? "—" : fmt(d.potencia_dbm, 2), "dBm", d.pds.length > 1 ? `el mejor de 5 fotodiodos, Pt = ${fmtPt(d.pt_w)} W` : `R por Pt por H, con Pt = ${fmtPt(d.pt_w)} W`, sinLos ? "alerta" : ""],
     ["Retardo RMS", fmt(d.retardo_ns, 3), "ns", "resolución de 0,25 ns", ""],
     ["Velocidad máxima del canal", d.velocidad_mbps === null ? "—" : fmt(d.velocidad_mbps, 1), "Mb/s", "1 dividido en 10 veces el retardo", "bien"],
     ["Con el LED real", blanco, "Mb/s", frenado, "alerta"],
-    ["Línea de vista", d.los ? "Sí" : "No", "", d.los ? (d.leds.length > 1 ? `con ${d.los_leds.filter(Boolean).length} de ${d.leds.length} luminarias` : "el LED cae en el campo del casco") : "casco girado: sin línea de vista", sinLos ? "alerta" : "bien"],
+    ["Línea de vista", d.los ? "Sí" : "No", "", d.los ? (d.leds.length > 1 ? `con ${d.los_leds.filter(Boolean).length} de ${d.leds.length} luminarias` : "el LED cae en el campo del casco") : (tapado ? "el camión tapa el rayo directo" : "casco girado: sin línea de vista"), sinLos ? "alerta" : "bien"],
     ["Distancia LED a casco", fmt(d.distancia, 3), "m", d.leds.length > 1 ? "a la luminaria más cercana que se ve" : "", ""],
     ["Radio 2,45 GHz", fmt(d.rf_dbm, 2), "dBm", `medida en una mina, 20 dBm; retardo del canal ${fmt(d.rf_retardo_ns, 2)} ns, sin contar los equipos`, ""],
   ];
@@ -58,7 +59,9 @@ function tarjetas(d) {
 function titular(d) {
   const t = $("titular"), p = `<span class="num">${fmt(d.potencia_dbm, 2)} dBm</span>`;
   const v = d.velocidad_mbps === null ? "" : ` y el canal admite hasta <span class="num">${fmt(d.velocidad_mbps, 1)} Mb/s</span>`;
-  const html = d.los ? `El casco recibe ${p}${v}.` : `Sin línea de vista: al casco solo llegan ${p}${v}.`;
+  const tapado = (d.tapa || []).some(Boolean);
+  const html = d.potencia_dbm <= -200 ? "No llega luz al casco: el camión lo tapa todo."
+    : d.los ? `El casco recibe ${p}${v}.` : `${tapado ? "El camión tapa el rayo directo" : "Sin línea de vista"}: al casco solo llegan ${p}${v}.`;
   if (t.innerHTML === html) return;
   t.innerHTML = html; t.className = "titular " + (d.los ? "con" : "sin");
   void t.offsetWidth; t.classList.add("cambia");
@@ -153,6 +156,11 @@ function tunel(d) {
   const piso = {type: "mesh3d", x: [0, lx, lx, 0], y: [0, 0, ly, ly], z: [0, 0, 0, 0], i: [0, 0], j: [1, 2], k: [2, 3],
     color: "#ffffff", opacity: 0.04, hoverinfo: "skip", showscale: false};
 
+  const [bx0, bx1, by0, by1, bh] = d.obstaculo || [], caja = d.obstaculo ? {type: "mesh3d",
+    x: [bx0, bx1, bx1, bx0, bx0, bx1, bx1, bx0], y: [by0, by0, by1, by1, by0, by0, by1, by1], z: [0, 0, 0, 0, bh, bh, bh, bh],
+    i: [0, 0, 4, 4, 0, 0, 3, 3, 0, 0, 1, 1], j: [1, 2, 5, 6, 1, 5, 2, 6, 3, 7, 2, 6], k: [2, 3, 6, 7, 5, 4, 6, 7, 7, 4, 6, 5],
+    color: "#c9c9d3", opacity: 0.5, flatshading: true, lighting: {ambient: 0.9, diffuse: 0.3, specular: 0}, name: "Camión", hoverinfo: "name", showscale: false} : null;
+
   // LED de referencia: el más cercano que se ve (o el más cercano si ninguno se ve), igual que la tarjeta de distancia
   const dist = d.leds.map(t => V.norm(V.res(d.rx, t)));
   const vistos = d.leds.map((_, i) => i).filter(i => d.los_leds[i]);
@@ -168,7 +176,7 @@ function tunel(d) {
     `<span class="ang ${psi <= FOV ? "ok" : "mal"}"><b>ψ</b> llega al casco con ${Math.round(psi)}°${psi > FOV ? ` (pasa los ${FOV}°: no lo ve)` : ` (dentro de los ${FOV}°)`}</span>` +
     `<span class="ang luz"><b>φ</b> sale del LED a ${Math.round(phi)}° de su eje</span>`;
   const datos = [
-    piso, pared(0), pared(ly),
+    piso, pared(0), pared(ly), ...(caja ? [caja] : []),
     {type: "scatter3d", mode: "lines", x: ex, y: ey, z: ez, line: {color: "rgba(255,255,255,.28)", width: 2}, hoverinfo: "skip", showlegend: false},
     ...cono(led, nTx, PHI, 2.2, C.ambar, "Luz del LED"),
     ...cono(d.rx, nRx, FOV, 0.9, C.cian, "Campo de visión del casco"),
@@ -209,13 +217,14 @@ function comp(d) {
     {...base, margin: {l: 56, r: 10, t: 6, b: 38}, xaxis: eje(""), yaxis: eje("ganancia DC (H)", {type: "log", exponentformat: "power"})}, CONF);
 }
 
-function mapa(d, rx) {
+function mapa(d, rx, obs) {
   Plotly.react("g_mapa", [
     {type: "heatmap", x: d.x, y: d.y, z: d.z, colorscale: "Viridis", colorbar: {title: {text: "dBm", font: {size: 10}}, thickness: 10, tickfont: {size: 10}},
       hovertemplate: "X %{x:.1f} m · Y %{y:.1f} m<br>%{z:.1f} dBm<extra></extra>"},
     {type: "scatter", mode: "markers", x: d.leds.map(t => t[0]), y: d.leds.map(t => t[1]), marker: {symbol: "star", size: 14, color: C.ambar, line: {color: "#000", width: 1}}, hoverinfo: "skip"},
     {type: "scatter", mode: "markers", x: [rx[0]], y: [rx[1]], marker: {symbol: "x", size: 11, color: "#fff", line: {width: 2}}, hoverinfo: "skip"},
-  ], {...base, showlegend: false, margin: {l: 52, r: 10, t: 6, b: 38}, xaxis: eje("Largo X (m)"), yaxis: eje("Ancho Y (m)")}, CONF);
+  ], {...base, showlegend: false, margin: {l: 52, r: 10, t: 6, b: 38}, xaxis: eje("Largo X (m)"), yaxis: eje("Ancho Y (m)"),
+    shapes: obs ? [{type: "rect", x0: obs[0], x1: obs[1], y0: obs[2], y1: obs[3], line: {color: "#c9c9d3", width: 2}, fillcolor: "rgba(201,201,211,0.35)"}] : []}, CONF);
 }
 
 let lleva = 0, espera = null, ultimo = "";
@@ -229,7 +238,7 @@ async function actualiza() {
     $("estado").className = "estado ok"; $("estado").textContent = "listo";
     const dm = await pide("/api/mapa", p);
     if (n !== lleva) return;
-    mapa(dm, d.rx);
+    mapa(dm, d.rx, d.obstaculo);
   } catch (e) {
     $("estado").className = "estado err"; $("estado").textContent = "error: " + e.message;
   }
@@ -243,7 +252,7 @@ function potTotal() {
   if (!tres) $("diez_w").checked = false;
   $("pot_total").textContent = $("diez_w").checked ? "30 W en total, 1 cm²" : "mismos 10 W y 1 cm²";
 }
-["ideal", "tres_led", "multi_pd", "diez_w"].forEach(i => $(i).addEventListener("change", () => { potTotal(); programa(); }));
+["ideal", "tres_led", "multi_pd", "diez_w", "obs_on"].forEach(i => $(i).addEventListener("change", () => { potTotal(); programa(); }));
 
 const pre = $("presets");
 Object.entries(POS).forEach(([k, [x, y, z]]) => {
