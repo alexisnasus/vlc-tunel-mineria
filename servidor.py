@@ -60,6 +60,11 @@ def soluciones(p, realista, n_rx):
     return normales, luminarias
 
 
+def escala_potencia(p, luminarias):
+    """Con «10 W cada una» cada luminaria emite los 10 W completos (el modelo reparte 10 W entre todas): potencia total x n."""
+    return float(len(luminarias)) if p.get("diez_w") and len(luminarias) > 1 else 1.0
+
+
 def calentamiento(p):
     """Grados sobre la temperatura de referencia del LED."""
     return float(p.get("temp", m.T_LED_REF)) - m.T_LED_REF
@@ -70,6 +75,10 @@ def canal(p, rx):
     normales, luminarias = soluciones(p, realista, n_rx)
     cir, comp, j, los_led = m.sistema(rx, n_tx, normales, cen, nor, lambda: np.random.default_rng(semilla + 1000),
                                       luminarias=luminarias, sombra=sombra, polvo=realista)
+    k = escala_potencia(p, luminarias)
+    if k != 1.0:
+        cir = cir * k
+        comp = {c: v * k for c, v in comp.items()}
     return cir, comp, cen, n_tx, normales, j, luminarias, los_led, nor, sombra
 
 
@@ -131,7 +140,7 @@ def api_canal(p):
         "distancia": dist,
         "rf_dbm": float(rf),
         "rf_retardo_ns": m.RF_DRMS_NS,
-        "pt_w": float(m.PT * m.factor_led(calor)),
+        "pt_w": float(m.PT * m.factor_led(calor) * escala_potencia(p, luminarias)),
         "los": bool(comp["los"] > 0),
         "comp": {k: float(comp[k]) for k in ("los", "nlos", "sca")},
         "cir": {"t": t_ns[sel].tolist(), "h": cir[sel].tolist()},
@@ -161,7 +170,7 @@ def api_mapa(p, vigente=lambda: True):
             _, comp, _, _ = m.sistema(np.array([x, y, z]), n_tx, normales, cen, nor,
                                       lambda: np.random.default_rng(semilla + 1000),
                                       luminarias=luminarias, sombra=sombra, polvo=realista)
-            Z[j, i] = m.potencia_dbm(sum(comp.values()), calentamiento(p))
+            Z[j, i] = m.potencia_dbm(sum(comp.values()) * escala_potencia(p, luminarias), calentamiento(p))
     return {"x": xs.tolist(), "y": ys.tolist(), "z": Z.tolist(), "leds": [t.tolist() for t in luminarias]}
 
 

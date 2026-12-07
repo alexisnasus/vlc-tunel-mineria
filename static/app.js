@@ -21,6 +21,7 @@ function lee() {
   p.ideal = $("ideal").checked;
   p.tres_led = $("tres_led").checked;
   p.multi_pd = $("multi_pd").checked;
+  p.diez_w = $("diez_w").checked && p.tres_led;
   return p;
 }
 async function pide(ruta, p) {
@@ -30,7 +31,7 @@ async function pide(ruta, p) {
   return j;
 }
 const fmt = (x, d = 1) => x.toFixed(d).replace(".", ",");
-const fmtPt = w => w > 9.995 ? "10" : fmt(w, 2);
+const fmtPt = w => w >= 9.995 ? String(+w.toFixed(1)).replace(".", ",") : fmt(w, 2);
 
 const base = {paper_bgcolor: C.fondo, plot_bgcolor: C.fondo, font: FUENTE};
 const eje = (t, extra = {}) => ({title: {text: t, font: {size: 11, color: C.suave}}, gridcolor: C.linea,
@@ -236,7 +237,13 @@ async function actualiza() {
 function programa() { clearTimeout(espera); espera = setTimeout(actualiza, 180); }
 
 IDS.forEach(i => { pinta(i); el[i].addEventListener("input", () => { pinta(i); marcaPreset(); }); el[i].addEventListener("change", programa); });
-["ideal", "tres_led", "multi_pd"].forEach(i => $(i).addEventListener("change", programa));
+function potTotal() {
+  const tres = $("tres_led").checked;
+  $("diez_w").disabled = !tres;
+  if (!tres) $("diez_w").checked = false;
+  $("pot_total").textContent = $("diez_w").checked ? "30 W en total, 1 cm²" : "mismos 10 W y 1 cm²";
+}
+["ideal", "tres_led", "multi_pd", "diez_w"].forEach(i => $(i).addEventListener("change", () => { potTotal(); programa(); }));
 
 const pre = $("presets");
 Object.entries(POS).forEach(([k, [x, y, z]]) => {

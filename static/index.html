@@ -33,8 +33,9 @@
       <label>Rotación <output id="o_tx_rot"></output><input type="range" id="tx_rot" min="0" max="360" step="15" value="45"></label>
     </section>
     <section>
-      <h3>Soluciones <span>mismos 10 W y 1 cm²</span></h3>
+      <h3>Soluciones <span id="pot_total">mismos 10 W y 1 cm²</span></h3>
       <label class="check"><input type="checkbox" id="tres_led"><i></i>Tres luminarias<small>a lo largo del túnel, un tercio de la potencia cada una</small></label>
+      <label class="check"><input type="checkbox" id="diez_w" disabled><i></i>10 W cada luminaria<small>30 W en total: suma potencia, ya no es la misma. Solo con tres luminarias</small></label>
       <label class="check"><input type="checkbox" id="multi_pd"><i></i>Casco con cinco fotodiodos<small>uno al eje y cuatro a 45°, se usa el que más recibe</small></label>
     </section>
     <section>

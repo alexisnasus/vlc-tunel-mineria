@@ -44,6 +44,7 @@ label small.nota{display:block;margin-top:3px;font-size:11px;line-height:1.3;col
 .check i{width:34px;height:20px;border-radius:20px;background:rgba(255,255,255,.12);position:relative;transition:.15s;grid-row:1}
 .check i::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:.15s}
 .check input:checked+i{background:var(--verde)} .check input:checked+i::after{left:17px;background:#04130c}
+.check input:disabled+i{opacity:.35} .check:has(input:disabled){cursor:default;opacity:.7}
 .check small{grid-column:2;color:var(--suave);font-size:11px;line-height:1.3}
 
 .presets{display:flex;flex-wrap:wrap;gap:6px}
