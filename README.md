@@ -39,6 +39,16 @@ La tarjeta de radio muestra la potencia a la misma distancia según mediciones a
 
 Con las soluciones activadas el mapa tarda más (hasta unos 10 segundos) y se dibuja con una grilla más gruesa. Los valores de la demo son de una sola realización, así que difieren un poco de los promedios.
 
+## Extras de la demostración
+
+Son agregados propios de la demo: **no están en el artículo**. Parten apagados y no entran en las figuras, las tablas ni `resultados.json`.
+
+- **10 W cada luminaria** (solo con «Tres luminarias»): cada una emite los 10 W completos, 30 W en total. La potencia recibida sube 4,8 dB respecto de repartir 10 W entre las tres; el retardo RMS no cambia.
+- **Atenuación por polvo:** el aire con polvo apaga la luz por cada metro recorrido, hasta 1,3 dB por metro con el control al máximo. Es un valor supuesto, sin fuente. El polvo del artículo solo agrega luz dispersada.
+- **Camión en el túnel:** un vehículo opaco de 2,5 por 1,5 m, con posición y alto ajustables, que tapa el rayo directo y los rebotes que lo cruzan. Con la posición inicial, la Posición 5 baja de −23,9 a −30,4 dBm y queda sin línea de vista.
+
+En «Escenario ideal», la atenuación y el camión no se aplican.
+
 ## Soluciones simuladas
 
 No son parte del artículo. Se comparan con la misma potencia total (10 W) y la misma área total de fotodiodo (1 cm²), con el casco a 45°.
